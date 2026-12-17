@@ -1,63 +1,78 @@
 "use strict";
 
 /* ============================================================
- * 「家」页面：站点存活时间（从 posts/config.txt 的 created 起算）
- *            + 春节倒计时（spring 目标）
- * 「友链」页面：根据 config.txt 的 friend= 行渲染友链卡片
+ * 「小窝」页面：站点运行时间 + 下一个春节倒计时
+ * 「友链」页面：读取 posts/config.txt 的 friend= 行渲染卡片
  * ============================================================ */
 
 (function () {
   function two(n) { return (n < 10 ? "0" : "") + n; }
 
-  function render() {
+  var CNY_DATES = [
+    { year: 2026, date: "2026-02-17" },
+    { year: 2027, date: "2027-02-06" },
+    { year: 2028, date: "2028-01-26" },
+    { year: 2029, date: "2029-02-13" },
+    { year: 2030, date: "2030-02-03" },
+    { year: 2031, date: "2031-01-23" },
+    { year: 2032, date: "2032-02-11" },
+    { year: 2033, date: "2033-01-31" },
+    { year: 2034, date: "2034-02-19" },
+    { year: 2035, date: "2035-02-08" },
+    { year: 2036, date: "2036-01-28" },
+    { year: 2037, date: "2037-02-15" },
+    { year: 2038, date: "2038-02-04" },
+    { year: 2039, date: "2039-01-24" },
+    { year: 2040, date: "2040-02-12" }
+  ].map(function (x) {
+    return { year: x.year, date: x.date, ts: new Date(x.date + "T00:00:00").getTime() };
+  });
+
+  function renderClock() {
     var UP_Y = document.getElementById("up-y");
-    if (!UP_Y) return; // 非「家」页面
-    var UP_D = document.getElementById("up-d");
-    var UP_H = document.getElementById("up-h");
-    var UP_M = document.getElementById("up-m");
-    var UP_S = document.getElementById("up-s");
-    var SP_D = document.getElementById("sp-d");
-    var SP_H = document.getElementById("sp-h");
-    var SP_M = document.getElementById("sp-m");
-    var SP_S = document.getElementById("sp-s");
+    if (!UP_Y) return;
     var now = Date.now();
     var up = Math.max(0, now - window.SITE_CONFIG.created);
-    /* 近年春节（农历正月初一）真实日期表：
-       已过后自动滚到表中下一个真实日期（不再简单地 +365 天近似）；
-       config.txt 里手动设置的 spring 若在未来，仍优先使用（可覆盖）。 */
-    var CNY_DATES = [
-      "2026-02-17", "2027-02-06", "2028-01-26", "2029-02-13", "2030-02-03",
-      "2031-01-23", "2032-02-11", "2033-01-31", "2034-02-19", "2035-02-08",
-      "2036-01-28", "2037-02-15", "2038-02-04", "2039-01-24", "2040-02-12"
-    ].map(function (s) { return new Date(s + "T00:00:00").getTime(); });
+
     var springTs = window.SITE_CONFIG.spring;
+    var springLabel = "";
     if (springTs <= now) {
-      var next = null;
       for (var i = 0; i < CNY_DATES.length; i++) {
-        if (CNY_DATES[i] > now) { next = CNY_DATES[i]; break; }
+        if (CNY_DATES[i].ts > now) {
+          springTs = CNY_DATES[i].ts;
+          springLabel = CNY_DATES[i].year + " 年春节（" + CNY_DATES[i].date + "）";
+          break;
+        }
       }
-      if (next) springTs = next;
+    } else {
+      var ds = new Date(springTs);
+      springLabel = ds.getFullYear() + " 年春节（" + ds.getFullYear() + "-" + two(ds.getMonth() + 1) + "-" + two(ds.getDate()) + "）";
     }
-    var sp = springTs - now;
+
+    var sp = Math.max(0, springTs - now);
     var upDays = Math.floor(up / 86400000);
     UP_Y.textContent = Math.floor(upDays / 365);
-    UP_D.textContent = upDays % 365;
-    UP_H.textContent = two(Math.floor(up / 3600000) % 24);
-    UP_M.textContent = two(Math.floor(up / 60000) % 60);
-    UP_S.textContent = two(Math.floor(up / 1000) % 60);
+    document.getElementById("up-d").textContent = upDays % 365;
+    document.getElementById("up-h").textContent = two(Math.floor(up / 3600000) % 24);
+    document.getElementById("up-m").textContent = two(Math.floor(up / 60000) % 60);
+    document.getElementById("up-s").textContent = two(Math.floor(up / 1000) % 60);
 
-    SP_D.textContent = Math.floor(sp / 86400000);
-    SP_H.textContent = two(Math.floor(sp / 3600000) % 24);
-    SP_M.textContent = two(Math.floor(sp / 60000) % 60);
-    SP_S.textContent = two(Math.floor(sp / 1000) % 60);
+    document.getElementById("sp-d").textContent = Math.floor(sp / 86400000);
+    document.getElementById("sp-h").textContent = two(Math.floor(sp / 3600000) % 24);
+    document.getElementById("sp-m").textContent = two(Math.floor(sp / 60000) % 60);
+    document.getElementById("sp-s").textContent = two(Math.floor(sp / 1000) % 60);
 
-    /* 「自 YYYY-MM-DD 建站起…」那句里的日期也跟 config 走：
-       以后改 posts/config.txt 的 created，这句文案不用再手改 */
     var since = document.getElementById("live-since");
     if (since) {
       var d0 = new Date(window.SITE_CONFIG.created);
       since.textContent = d0.getFullYear() + "-" + two(d0.getMonth() + 1) + "-" + two(d0.getDate());
     }
+    var spTarget = document.getElementById("spring-target");
+    if (spTarget && springLabel) spTarget.textContent = springLabel;
+  }
+
+  function hostOf(url) {
+    try { return new URL(url).hostname.replace(/^www\./, ""); } catch (e) { return url; }
   }
 
   function renderFriends() {
@@ -65,7 +80,7 @@
     if (!grid) return;
     var friends = (window.SITE_CONFIG && window.SITE_CONFIG.friends) || [];
     if (!friends.length) {
-      grid.innerHTML = '<p class="friends-tip">暂无友链，去 <code>posts/config.txt</code> 里加一条 <code>friend=</code> 吧～</p>';
+      grid.innerHTML = '<p class="friends-tip">还没有添加友链，可以在 <code>posts/config.txt</code> 里补充 <code>friend=</code> 行。</p>';
       return;
     }
     grid.innerHTML = "";
@@ -84,7 +99,7 @@
       } else {
         var ab = document.createElement("span");
         ab.className = "friend-ab";
-        ab.textContent = f.name.charAt(0);
+        ab.textContent = f.name.charAt(0).toUpperCase();
         card.appendChild(ab);
       }
       var box = document.createElement("span");
@@ -92,18 +107,22 @@
       var b = document.createElement("b");
       b.textContent = f.name;
       var desc = document.createElement("p");
-      desc.textContent = f.desc || "一起玩耍的小伙伴";
+      desc.textContent = f.desc || "常来逛逛的朋友";
+      var host = document.createElement("span");
+      host.className = "friend-host";
+      host.textContent = hostOf(f.url);
       box.appendChild(b);
       box.appendChild(desc);
+      box.appendChild(host);
       card.appendChild(box);
       grid.appendChild(card);
     });
   }
 
   function start() {
-    render();
+    renderClock();
     renderFriends();
-    setInterval(render, 1000);
+    setInterval(renderClock, 1000);
   }
 
   if (window.SITE_CONFIG && window.SITE_CONFIG.ready) start();

@@ -1,68 +1,50 @@
 "use strict";
 
 /* ============================================================
- * 家页小功能
- * - 摸鱼指数随机生成
- * - 戳戳乐爱心特效
+ * 「小窝」今日一签（日系手账签文）
+ * 默认按当天日期生成稳定签文，也可点击重抽
  * ============================================================ */
 
 (function () {
-  /* ---------- 摸鱼指数 ---------- */
-  var btn = document.getElementById("fortune-btn");
-  var meter = document.getElementById("meter-fill");
-  var text = document.getElementById("fortune-text");
+  var stampEl = document.getElementById("omikuji-stamp");
+  var verseEl = document.getElementById("omikuji-verse");
+  var tipEl = document.getElementById("omikuji-tip");
+  var btn = document.getElementById("omikuji-btn");
+  if (!stampEl || !verseEl || !tipEl) return;
 
-  var FORTUNES = [
-    { min: 0, max: 20, label: "今天居然在认真干活！" },
-    { min: 20, max: 40, label: "摸了一点点鱼，问题不大～" },
-    { min: 40, max: 60, label: "一半时间在摸鱼，一半在装忙" },
-    { min: 60, max: 80, label: "摸鱼高手！今天收获满满～" },
-    { min: 80, max: 95, label: "鱼都被你摸光了！" },
-    { min: 95, max: 100, label: "你就是传说中的摸鱼仙人！" },
+  var SLIPS = [
+    { rank: "大吉", verse: "编译一遍通过，测试全绿。", tip: "宜：提交早就想推的代码 · 忌：临睡前重构核心模块" },
+    { rank: "中吉", verse: "风平浪静的一天，适合慢慢收拾手头的坑。", tip: "宜：泡杯热茶看两页文档 · 忌：同时开二十个标签页" },
+    { rank: "小吉", verse: "卡了半天的 bug，散步回来就想通了。", tip: "宜：写点短日记 · 忌：硬熬到凌晨三点" },
+    { rank: "吉", verse: "平常心最好，小事也能攒出好心情。", tip: "宜：听完整张专辑 · 忌：边吃饭边看报错日志" },
+    { rank: "半吉", verse: "慢一点没关系，方向没偏就行。", tip: "宜：整理桌面和收藏夹 · 忌：盲目升级所有依赖" },
+    { rank: "末吉", verse: "今天适合先歇一歇，把力气留给明天。", tip: "宜：早点关灯睡觉 · 忌：在终端里乱敲 rm" },
+    { rank: "中吉", verse: "顺手记下的一条笔记，过几天正好派上用场。", tip: "宜：给旧项目补一段 README · 忌：忘记备份配置" },
+    { rank: "大吉", verse: "灵感来得刚刚好，今天写字会很顺手。", tip: "宜：新开一篇随笔 · 忌：拖延症发作" }
   ];
 
-  function rollFortune() {
-    var val = Math.floor(Math.random() * 101);
-    meter.style.width = val + "%";
-
-    var fortune = FORTUNES.find(function (f) {
-      return val >= f.min && val < f.max;
-    }) || FORTUNES[FORTUNES.length - 1];
-
-    text.textContent = fortune.label + " （" + val + "%）";
+  function daySeed() {
+    var d = new Date();
+    return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate();
   }
+
+  var currentIdx = daySeed() % SLIPS.length;
+
+  function render(idx) {
+    var s = SLIPS[idx];
+    stampEl.textContent = s.rank;
+    verseEl.textContent = s.verse;
+    tipEl.textContent = s.tip;
+  }
+
+  render(currentIdx);
 
   if (btn) {
-    btn.addEventListener("click", rollFortune);
-    /* 页面加载后自动来一次 */
-    setTimeout(rollFortune, 600);
-  }
-
-  /* ---------- 戳戳乐 ---------- */
-  var zone = document.getElementById("heart-zone");
-  var HEARTS = ["V", "W", "U", "R", "X", "M", "Q", "J"];
-
-  function spawnHeart(e) {
-    var rect = zone.getBoundingClientRect();
-    var x = (e.clientX || e.touches?.[0]?.clientX || rect.width / 2) - rect.left;
-    var y = (e.clientY || e.touches?.[0]?.clientY || rect.height / 2) - rect.top;
-
-    var heart = document.createElement("span");
-    heart.className = "float-heart";
-    heart.textContent = HEARTS[Math.floor(Math.random() * HEARTS.length)];
-    heart.style.left = (x - 12) + "px";
-    heart.style.top = (y - 12) + "px";
-    heart.style.fontSize = (18 + Math.random() * 20) + "px";
-    heart.style.color = "var(--accent)";
-    zone.appendChild(heart);
-
-    setTimeout(function () { heart.remove(); }, 1200);
-  }
-
-  if (zone) {
-    zone.addEventListener("click", spawnHeart);
-    zone.addEventListener("touchstart", function (e) {
-      spawnHeart(e);
-    }, { passive: true });
+    btn.addEventListener("click", function () {
+      var next = Math.floor(Math.random() * SLIPS.length);
+      if (next === currentIdx) next = (next + 1) % SLIPS.length;
+      currentIdx = next;
+      render(currentIdx);
+    });
   }
 })();

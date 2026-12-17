@@ -3,80 +3,129 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>关于 · yaolin 博客</title>
-  <meta name="description" content="关于 yaolin 博客。">
+  <title>关于 · yaolin 的小站</title>
+  <link rel="icon" href="img/neko.jpg">
+  <meta name="description" content="关于 yaolin 和这个手写的静态博客。">
+  <link rel="alternate" type="application/rss+xml" title="yaolin 的小站" href="feed.xml">
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body data-page="about">
-  <header class="ds-header-wrapper">
-    <div class="ds-header-bar" id="ds-navbar">
+  <header class="site-header">
+    <div class="container header-inner">
       <a class="site-logo" href="index.html">
         <img class="logo-avatar" src="img/neko.jpg" alt="yaolin">
         <span class="logo-text">yaolin<span>.</span></span>
+        <span class="logo-sub">小站记事</span>
       </a>
-      <nav class="site-nav">
-        <a href="index.html">首页</a>
-        <a href="home.html">家</a>
+      <nav class="site-nav" aria-label="主导航">
+        <a href="index.html">文章</a>
+        <a href="home.html">小窝</a>
         <a href="friends.html">友链</a>
         <a href="about.html" class="active">关于</a>
       </nav>
       <div class="nav-actions">
-        <a class="nav-github" href="https://github.com/ITyaolin" target="_blank" rel="noopener" title="GitHub" aria-label="GitHub"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg></a>
-        <button id="theme-toggle" class="theme-toggle" type="button" title="切换主题" aria-label="切换主题"><svg class="ico-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg><svg class="ico-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg></button>
+        <a class="icon-btn nav-rss" href="feed.xml" title="RSS 订阅" aria-label="RSS 订阅">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11a9 9 0 0 1 9 9"/><path d="M4 4a16 16 0 0 1 16 16"/><circle cx="5" cy="19" r="1"/></svg>
+        </a>
+        <a class="icon-btn" href="https://github.com/ITyaolin" target="_blank" rel="noopener" title="GitHub" aria-label="GitHub">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg>
+        </a>
+        <button id="theme-toggle" class="icon-btn theme-toggle" type="button" title="切换浅色 / 深色" aria-label="切换主题">
+          <svg class="ico-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+          <svg class="ico-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
+        </button>
       </div>
     </div>
   </header>
 
   <main class="container">
-    <section class="about-hero">
-      <img src="img/neko.jpg" alt="yaolin 头像" class="about-avatar">
-      <h1>关于 yaolin</h1>
-      <p>一只热爱编程与写作的兽耳娘。用 <strong>纯 HTML / CSS / JavaScript</strong> 构建了这个博客，没有框架、没有数据库，也不依赖任何外部资源（图片均为本地文件）。</p>
-      <p class="hitokoto" id="hitokoto">「…」</p>
+    <section class="page-banner">
+      <div class="page-banner-body">
+        <span class="hero-kicker">ABOUT · COLOPHON</span>
+        <h1>关于 yaolin</h1>
+        <p>一个喜欢折腾程序、开发板、命令行玩具和二次元插画的普通人。</p>
+      </div>
+      <div class="page-banner-art">
+        <img src="img/banner-muse.jpg" alt="关于页插画">
+      </div>
     </section>
 
-    <div class="about">
-      <section>
-        <h2>站点特性</h2>
-        <ul>
-          <li>响应式布局，手机、平板、桌面都能舒适阅读</li>
-          <li>深色 / 浅色主题一键切换，偏好自动记忆</li>
-          <li>文章以 Markdown 编写，客户端实时渲染</li>
-          <li>内置全文搜索与标签筛选（带数量统计）</li>
-          <li>右下角鲸鱼娘看板娘，左下角二次元 lofi 背景音乐（默认关闭，点击播放）</li>
-          <li>无框架、无构建，所有资源本地加载，双击 <code>index.html</code> 也可打开</li>
-        </ul>
-      </section>
+    <div class="about-wrap">
+      <div class="about-paper">
+        <section>
+          <h2>我是谁</h2>
+          <p>网名 <strong>yaolin</strong>。平时喜欢写点趁手的小工具，玩 Linux 和各种开发板，也常逛 GitHub 捡好玩的开源项目。2023 年用 Hexo 搭过第一版博客，后来干脆全部重写成了现在这个纯静态小站。</p>
+        </section>
 
-      <section>
-        <h2>关于我</h2>
-        <p>喜欢猫耳、兔耳、狐耳和一切毛茸茸的事物的开发者，关注前端工程化、工具链与效率提升。</p>
-      </section>
+        <section>
+          <h2>这个站是怎么跑起来的</h2>
+          <p>没有数据库，也没套重型前端框架。文章就是 <code>posts/</code> 里的 Markdown 文件：</p>
+          <ul>
+            <li>本地直接起静态服务预览，写完保存刷新就能看到效果；</li>
+            <li>用自己写的零依赖 C 渲染器 <code>tools/render.c</code> 生成静态文章页、清单 <code>posts.json</code>、RSS 与 Sitemap；</li>
+            <li>推送到 GitHub 后由 GitHub Actions 自动编译并部署到 <code>yaolin.fun</code>，仓库里只留干净的源文件。</li>
+          </ul>
+        </section>
 
-      <section>
-        <h2>联系方式</h2>
-        <ul class="contact">
-          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg> foxfox233@qq.com</li>
-          <li><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg> github.com/ITyaolin</li>
-          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg> 欢迎留言交流</li>
-        </ul>
-      </section>
+        <section>
+          <h2>一些小配件</h2>
+          <ul>
+            <li>左下角放了几首常听的歌，默认不自动播，需要时自己点开；</li>
+            <li>右下角接入了 <a href="https://github.com/stevenjoezhang/live2d-widget" target="_blank" rel="noopener">live2d-widget</a> 看板娘，支持换角色、换装、拖拽与一键隐藏。</li>
+          </ul>
+        </section>
+      </div>
+
+      <aside class="side-widgets">
+        <div class="side-card side-profile">
+          <img src="img/neko.jpg" alt="yaolin 头像">
+          <b>yaolin</b>
+          <span class="side-bio">折腾不止，顺手记录。</span>
+        </div>
+
+        <div class="side-card">
+          <div class="side-title">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>
+            找到我
+          </div>
+          <ul class="contact-list">
+            <li>
+              <a href="mailto:foxfox233@qq.com">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>
+                foxfox233@qq.com
+              </a>
+            </li>
+            <li>
+              <a href="https://github.com/ITyaolin" target="_blank" rel="noopener">
+                <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg>
+                github.com/ITyaolin
+              </a>
+            </li>
+            <li>
+              <a href="feed.xml">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11a9 9 0 0 1 9 9"/><path d="M4 4a16 16 0 0 1 16 16"/><circle cx="5" cy="19" r="1"/></svg>
+                RSS 订阅（feed.xml）
+              </a>
+            </li>
+          </ul>
+        </div>
+      </aside>
     </div>
   </main>
 
   <footer class="site-footer">
-    <div class="container">
-      <p>用 <svg class="foot-heart" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg> 与代码一点点搭起来的小窝 · 文章来自本机 posts/ · 鲸鱼娘 + Lofi · <a class="footer-link" href="https://github.com/ITyaolin" target="_blank" rel="noopener">GitHub @ITyaolin</a></p>
+    <div class="container footer-inner">
+      <span>© yaolin · 静态渲染自 posts/ 目录</span>
+      <div class="footer-links">
+        <a href="feed.xml">RSS</a>
+        <a href="https://github.com/ITyaolin" target="_blank" rel="noopener">GitHub</a>
+        <a href="about.html">关于本站</a>
+      </div>
     </div>
   </footer>
 
-  <!-- 看板娘（右侧） -->
-  <div id="kanban-right" class="kanban kanban-right" title="鲸鱼娘">
-    <div class="kanban-bubble" id="kanban-right-bubble" hidden></div>
-  </div>
-
   <!-- 背景音乐 -->
-  <div id="music-dock" class="music-dock" title="背景音乐（点击可暂停）">
+  <div id="music-dock" class="music-dock" title="背景音乐">
     <span id="music-eq" class="music-eq" aria-hidden="true"><i></i><i></i><i></i></span>
     <button type="button" id="music-play" class="music-play" aria-label="播放或暂停">
       <svg class="m-ico-play" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="6 3 20 12 6 21 6 3"/></svg>
@@ -85,23 +134,17 @@
     <span id="music-title" class="music-title">A Rusty Dream · DOUDOU</span>
     <button type="button" id="music-next" class="music-next" aria-label="下一首"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="5 4 15 12 5 20 5 4"/><line x1="19" x2="19" y1="5" y2="19"/></svg></button>
     <button type="button" id="music-lyric-btn" class="music-lyric-btn" aria-label="歌词" title="歌词"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg></button>
+    <div id="music-progress" class="music-progress" aria-hidden="true"><i id="music-progress-bar"></i></div>
   </div>
 
-  <!-- 播放进度条 -->
-  <div id="music-progress" class="music-progress" aria-hidden="true"><i id="music-progress-bar"></i></div>
-
-  <!-- 歌词面板 -->
+  <!-- 歌词条 -->
   <div id="music-lyrics" class="music-lyrics" hidden aria-label="歌词显示">
-    <div class="music-lyrics-head">♪ <span id="lyric-title">A Rusty Dream</span> · 同步歌词</div>
     <div class="music-lyrics-body" id="lyric-body"></div>
   </div>
 
-  <script src="js/markdown.js"></script>
   <script src="js/store.js"></script>
-  <script src="js/posts.js"></script>
-  <script src="js/app.js"></script>
-  <script src="js/kanban.js" defer></script>
   <script src="js/music.js" defer></script>
   <script src="js/effects.js" defer></script>
+  <script src="js/kanban.js" defer></script>
 </body>
 </html>

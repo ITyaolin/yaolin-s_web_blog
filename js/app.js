@@ -1,284 +1,225 @@
 "use strict";
 
-/* 文章链接：有预渲染静态页（tools/render.c 生成的 posts.json 里带 url）就直接链过去，
-   否则回到客户端渲染的详情页 */
 function postHref(p) {
   return p && p.url ? p.url : "post.html?id=" + encodeURIComponent(p.id);
 }
 
-/* ================= 首页：数据卡 + 轮播 + 列表/搜索/标签 ================= */
+/* ================= 首页 ================= */
 
-function renderStats(posts) {
-  const setText = function (id, v) {
-    const el = document.getElementById(id);
+function renderLedger(posts) {
+  var setText = function (id, v) {
+    var el = document.getElementById(id);
     if (el) el.textContent = v;
   };
-  const total = posts.length;
-  const tags = new Set(posts.flatMap(function (p) { return p.tags; })).size;
-  const minutes = posts.reduce(function (a, p) { return a + readingMinutes(p.content); }, 0);
-  const local = posts.filter(function (p) { return p.source === "folder" || p.source === "local"; }).length;
-  setText("count-posts", total);
+  var tags = new Set(posts.flatMap(function (p) { return p.tags || []; })).size;
+  var minutes = posts.reduce(function (acc, p) {
+    return acc + (p.minutes || readingMinutes(p.content));
+  }, 0);
+  setText("count-posts", posts.length);
   setText("count-tags", tags);
   setText("count-minutes", minutes);
-  setText("count-local", local);
-}
-
-function renderCarousel(posts) {
-  const box = document.getElementById("carousel");
-  if (!box) return;
-  const featured = posts.slice(0, 6);
-  if (!featured.length) return;
-
-  box.innerHTML =
-    '<div class="carousel-track">' +
-    featured
-      .map(function (p, i) {
-        return (
-          '<div class="carousel-slide' + (i === 0 ? " active" : "") + '">' +
-          '<img src="' + coverFor(p) + '" alt="' + escapeHtml(p.title) + '">' +
-          '<div class="carousel-cap"><h3><a href="' + postHref(p) + '">' + escapeHtml(p.title) + "</a></h3>" +
-          "<p>" + escapeHtml(p.summary) + "</p></div></div>"
-        );
-      })
-      .join("") +
-    "</div>" +
-    '<div class="carousel-dots">' +
-    featured
-      .map(function (p, i) {
-        return '<button type="button" class="carousel-dot' + (i === 0 ? " active" : "") + '" data-i="' + i + '" aria-label="第' + (i + 1) + '张"></button>';
-      })
-      .join("") +
-    "</div>";
-
-  const slides = box.querySelectorAll(".carousel-slide");
-  const dots = box.querySelectorAll(".carousel-dot");
-  let idx = 0;
-  let timer = null;
-
-  function go(n) {
-    idx = (n + slides.length) % slides.length;
-    slides.forEach(function (s, i) { s.classList.toggle("active", i === idx); });
-    dots.forEach(function (d, i) { d.classList.toggle("active", i === idx); });
-  }
-  function auto() {
-    clearInterval(timer);
-    timer = setInterval(function () { go(idx + 1); }, 4500);
-  }
-  box.addEventListener("mouseenter", function () { clearInterval(timer); });
-  box.addEventListener("mouseleave", auto);
-  box.addEventListener("click", function (e) {
-    const d = e.target.closest(".carousel-dot");
-    if (d) { go(Number(d.dataset.i)); auto(); }
-  });
-  auto();
 }
 
 async function initHome() {
-  const posts = await getAllPostsAsync();
-  const grid = document.getElementById("post-grid");
-  const empty = document.getElementById("empty-tip");
-  const search = document.getElementById("search-input");
-  const tagWrap = document.getElementById("tag-filter");
-  const countEl = document.getElementById("post-count");
-  const tagCountEl = document.getElementById("tag-count");
+  var posts = await getAllPostsAsync();
+  var grid = document.getElementById("post-grid");
+  var empty = document.getElementById("empty-tip");
+  var search = document.getElementById("search-input");
+  var tagWrap = document.getElementById("tag-filter");
+  var sideRecent = document.getElementById("side-recent");
 
-  const allTags = Array.from(new Set(posts.flatMap(function (p) { return p.tags; }))).sort();
-  const tagCounts = {};
+  if (!grid) return;
+
+  var tagCounts = {};
   posts.forEach(function (p) {
-    (p.tags || []).forEach(function (t) { tagCounts[t] = (tagCounts[t] || 0) + 1; });
+    (p.tags || []).forEach(function (t) {
+      tagCounts[t] = (tagCounts[t] || 0) + 1;
+    });
+  });
+  var allTags = Object.keys(tagCounts).sort(function (a, b) {
+    return tagCounts[b] - tagCounts[a] || a.localeCompare(b);
   });
 
-  if (countEl) countEl.textContent = posts.length;
-  if (tagCountEl) tagCountEl.textContent = allTags.length;
+  renderLedger(posts);
 
-  tagWrap.innerHTML =
-    '<button type="button" class="tag-chip active" data-tag="">全部</button>' +
-    allTags
-      .map(function (t) {
-        return '<button type="button" class="tag-chip" data-tag="' + escapeHtml(t) + '">' + escapeHtml(t) + ' <b class="count">' + tagCounts[t] + "</b></button>";
-      })
-      .join("");
-
-  renderStats(posts);
-  renderCarousel(posts);
-
-  /* 侧边栏：标签云 + 最新文章（Sakura 排版） */
-  const sideTags = document.getElementById("side-tags");
-  const sideRecent = document.getElementById("side-recent");
-
-  if (sideTags) {
-    sideTags.innerHTML =
-      '<button type="button" class="side-tag active" data-tag="">全部</button>' +
+  if (tagWrap) {
+    tagWrap.innerHTML =
+      '<button type="button" class="tag-chip active" data-tag="">全部 <b class="count">' + posts.length + "</b></button>" +
       allTags
         .map(function (t) {
-          return '<button type="button" class="side-tag" data-tag="' + escapeHtml(t) + '">' + escapeHtml(t) + ' <b>' + tagCounts[t] + "</b></button>";
+          return (
+            '<button type="button" class="tag-chip" data-tag="' + escapeHtml(t) + '">' +
+            escapeHtml(t) + ' <b class="count">' + tagCounts[t] + "</b></button>"
+          );
         })
         .join("");
   }
+
   if (sideRecent) {
     sideRecent.innerHTML = posts
       .slice(0, 5)
       .map(function (p) {
         return (
           '<li><a href="' + postHref(p) + '">' + escapeHtml(p.title) + "</a>" +
-          '<time datetime="' + p.date + '">' + formatDate(p.date) + "</time></li>"
+          '<time datetime="' + escapeHtml(p.date) + '">' + formatDate(p.date) + "</time></li>"
         );
       })
       .join("");
   }
 
-  const state = { tag: "", keyword: "" };
+  var state = { tag: "", keyword: "" };
 
   function visible() {
-    const kw = state.keyword.trim().toLowerCase();
+    var kw = state.keyword.trim().toLowerCase();
     return posts.filter(function (p) {
-      if (state.tag && p.tags.indexOf(state.tag) === -1) return false;
+      var ptags = p.tags || [];
+      if (state.tag && ptags.indexOf(state.tag) === -1) return false;
       if (!kw) return true;
-      const hay = (p.title + " " + p.summary + " " + p.content + " " + p.tags.join(" ")).toLowerCase();
+      var hay = (p.title + " " + p.summary + " " + p.content + " " + ptags.join(" ")).toLowerCase();
       return hay.indexOf(kw) !== -1;
     });
   }
 
   function render() {
-    const list = visible();
+    var list = visible();
     grid.innerHTML = list
       .map(function (p) {
-        const badge =
-          p.source === "local"
-            ? '<span class="pub-badge">本地发布</span>'
-            : "";
+        var mins = p.minutes || readingMinutes(p.content);
+        var pin = p.pinned ? '<span class="pin-pill">置顶</span>' : "";
+        var tagsHtml = (p.tags || [])
+          .map(function (t) { return '<span class="chip"># ' + escapeHtml(t) + "</span>"; })
+          .join("");
         return (
           '<article class="post-card">' +
           '<a class="card-cover" href="' + postHref(p) + '">' +
-          '<img src="' + coverFor(p) + '" alt="' + escapeHtml(p.title) + '" loading="lazy"></a>' +
-          '<div class="card-meta"><time datetime="' + p.date + '">' + formatDate(p.date) + "</time>" +
-          '<span class="dot">·</span><span>' + readingMinutes(p.content) + " 分钟</span>" +
-          badge +
-          "</div>" +
+          '<img src="' + escapeHtml(coverFor(p)) + '" alt="' + escapeHtml(p.title) + '" loading="lazy">' +
+          pin +
+          "</a>" +
+          '<div class="card-body">' +
+          '<div class="card-meta"><time datetime="' + escapeHtml(p.date) + '">' + formatDate(p.date) + "</time>" +
+          '<span class="dot">·</span><span>' + mins + " 分钟</span></div>" +
           '<h3 class="card-title"><a href="' + postHref(p) + '">' + escapeHtml(p.title) + "</a></h3>" +
           '<p class="card-summary">' + escapeHtml(p.summary) + "</p>" +
-          '<div class="card-tags">' +
-          p.tags.map(function (t) { return '<span class="chip">' + escapeHtml(t) + "</span>"; }).join("") +
+          (tagsHtml ? '<div class="card-tags">' + tagsHtml + "</div>" : "") +
           "</div></article>"
         );
       })
       .join("");
-    empty.hidden = list.length !== 0;
+    if (empty) empty.hidden = list.length !== 0;
   }
 
-  search.addEventListener("input", function (e) {
-    state.keyword = e.target.value;
-    render();
-  });
-  function activateTag(tag) {
-    state.tag = tag;
-    document.querySelectorAll(".tag-chip, .side-tag").forEach(function (c) {
-      c.classList.toggle("active", c.dataset.tag === tag);
+  if (search) {
+    search.addEventListener("input", function (e) {
+      state.keyword = e.target.value;
+      render();
     });
-    render();
   }
-
-  tagWrap.addEventListener("click", function (e) {
-    const chip = e.target.closest(".tag-chip");
-    if (chip) activateTag(chip.dataset.tag);
-  });
-  if (sideTags) {
-    sideTags.addEventListener("click", function (e) {
-      const chip = e.target.closest(".side-tag");
-      if (chip) activateTag(chip.dataset.tag);
+  if (tagWrap) {
+    tagWrap.addEventListener("click", function (e) {
+      var chip = e.target.closest(".tag-chip");
+      if (!chip) return;
+      state.tag = chip.dataset.tag || "";
+      tagWrap.querySelectorAll(".tag-chip").forEach(function (c) {
+        c.classList.toggle("active", (c.dataset.tag || "") === state.tag);
+      });
+      render();
     });
   }
 
   render();
 }
 
-/* ================= 详情页 ================= */
+/* ================= 文章详情页（本地实时渲染模式） ================= */
 
 function renderPostNav(posts, idx) {
-  const prevEl = document.getElementById("prev-post");
-  const nextEl = document.getElementById("next-post");
-  const prev = posts[idx + 1];
-  const next = posts[idx - 1];
+  var prevEl = document.getElementById("prev-post");
+  var nextEl = document.getElementById("next-post");
+  var prev = posts[idx + 1];
+  var next = posts[idx - 1];
 
-  if (prev) {
-    prevEl.innerHTML = '<span class="nav-label">上一篇</span>' + escapeHtml(prev.title);
-    prevEl.href = postHref(prev);
-  } else {
-    prevEl.textContent = "没有了";
-    prevEl.classList.add("disabled");
+  if (prevEl) {
+    if (prev) {
+      prevEl.innerHTML = '<span class="nav-label">上一篇</span>' + escapeHtml(prev.title);
+      prevEl.href = postHref(prev);
+    } else {
+      prevEl.textContent = "没有更早的文章了";
+      prevEl.classList.add("disabled");
+    }
   }
-  if (next) {
-    nextEl.innerHTML = '<span class="nav-label">下一篇</span>' + escapeHtml(next.title);
-    nextEl.href = postHref(next);
-  } else {
-    nextEl.textContent = "没有了";
-    nextEl.classList.add("disabled");
+  if (nextEl) {
+    if (next) {
+      nextEl.innerHTML = '<span class="nav-label">下一篇</span>' + escapeHtml(next.title);
+      nextEl.href = postHref(next);
+    } else {
+      nextEl.textContent = "已经是最新一篇了";
+      nextEl.classList.add("disabled");
+    }
   }
 }
 
 async function initPost() {
-  const id = new URLSearchParams(location.search).get("id");
-  const article = document.getElementById("post-article");
-  const toc = document.getElementById("post-toc");
+  var id = new URLSearchParams(location.search).get("id");
+  var article = document.getElementById("post-article");
+  var toc = document.getElementById("post-toc");
+  if (!article) return;
 
   if (!id) {
-    article.innerHTML = '<p class="empty-tip">没有指定文章 ID，请从<a href="index.html">首页</a>进入。</p>';
-    if (toc) toc.remove();
+    article.innerHTML = '<p class="empty-tip">缺少文章参数，请返回<a href="index.html">首页</a>浏览。</p>';
+    if (toc) toc.hidden = true;
     return;
   }
 
-  const posts = await getAllPostsAsync();
-  const idx = posts.findIndex(function (p) { return p.id === id; });
+  var posts = await getAllPostsAsync();
+  var idx = posts.findIndex(function (p) { return p.id === id; });
 
   if (idx === -1) {
-    article.innerHTML = '<p class="empty-tip">文章不存在或已被移除，返回<a href="index.html">首页</a>看看吧。</p>';
-    if (toc) toc.remove();
+    article.innerHTML = '<p class="empty-tip">找不到这篇文章，返回<a href="index.html">首页</a>看看别的吧。</p>';
+    if (toc) toc.hidden = true;
     return;
   }
 
-  const p = posts[idx];
+  var p = posts[idx];
   document.title = p.title + " · yaolin 博客";
 
-  const badge =
-    p.source === "local"
-      ? '<span class="pub-badge">本地发布</span>'
-      : "";
+  var mins = p.minutes || readingMinutes(p.content);
+  var pin = p.pinned ? '<span class="dot">·</span><span class="pin-pill">置顶</span>' : "";
+  var tagsHtml = (p.tags || [])
+    .map(function (t) { return '<span class="chip"># ' + escapeHtml(t) + "</span>"; })
+    .join("");
 
   article.innerHTML =
-    '<div class="post-cover"><img src="' + coverFor(p) + '" alt="' + escapeHtml(p.title) + '"></div>' +
+    '<figure class="post-cover"><img src="' + escapeHtml(coverFor(p)) + '" alt="' + escapeHtml(p.title) + '"></figure>' +
     '<header class="post-head">' +
     "<h1>" + escapeHtml(p.title) + "</h1>" +
     '<div class="post-meta">' +
-    '<time datetime="' + p.date + '">' + formatDate(p.date) + "</time>" +
-    '<span class="dot">·</span><span>' + readingMinutes(p.content) + " 分钟读完</span>" +
-    badge +
+    '<time datetime="' + escapeHtml(p.date) + '">' + formatDate(p.date) + "</time>" +
+    '<span class="dot">·</span><span>约 ' + mins + " 分钟阅读</span>" +
+    pin +
     "</div>" +
-    '<div class="card-tags">' +
-    p.tags.map(function (t) { return '<span class="chip">' + escapeHtml(t) + "</span>"; }).join("") +
-    "</div></header>" +
+    '<div class="card-tags">' + tagsHtml + "</div></header>" +
     '<div class="post-content">' + renderMarkdown(p.content) + "</div>";
 
   if (toc) {
-    const headings = article.querySelectorAll(".post-content h2, .post-content h3");
+    var headings = article.querySelectorAll(".post-content h2, .post-content h3");
     if (headings.length >= 2) {
-      let h = '<h4 class="toc-title">目录</h4><ul class="toc-list">';
+      var h = '<h4 class="toc-title">目录</h4><ul class="toc-list">';
       headings.forEach(function (hd, i) {
         hd.id = "sec-" + i;
         h +=
           '<li class="toc-' + hd.tagName.toLowerCase() + '"><a href="#sec-' + i + '">' +
-          hd.textContent + "</a></li>";
+          escapeHtml(hd.textContent) + "</a></li>";
       });
       toc.innerHTML = h + "</ul>";
+      toc.hidden = false;
     } else {
-      toc.remove();
+      toc.hidden = true;
     }
   }
 
   renderPostNav(posts, idx);
+  document.dispatchEvent(new Event("post-rendered"));
 }
 
-/* ================= 启动 ================= */
-
-const page = document.body.dataset.page;
-if (page === "home") initHome();
+var page = document.body.dataset.page;
+if (page === "index") initHome();
 else if (page === "post") initPost();

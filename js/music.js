@@ -1,10 +1,9 @@
 "use strict";
 
 /* ============================================================
- * 背景音乐播放器（三首曲目，见下方 TRACKS）
- * - 默认不自动播放：进入每个页面时音乐都是关闭的
- * - 用户点击 ▶ 才开始播放（浏览器也允许直接出声）
- * - 记忆上次曲目，播放/暂停/切歌、.lrc 歌词同步
+ * 背景音乐播放器
+ * - 默认静音不自动播放，用户点击播放后支持跨页面续播
+ * - 支持切歌、进度条与 .lrc 同步歌词
  * ============================================================ */
 
 (function () {
@@ -24,7 +23,6 @@
     if (saved && typeof saved === "object") state = Object.assign(state, saved);
   } catch (e) {}
 
-  /* 跨页面续播：记录播放状态，切页后自动接上（不中断 BGM） */
   var session = null;
   try {
     session = JSON.parse(sessionStorage.getItem(SKEY) || "null");
@@ -60,7 +58,6 @@
   var eq = document.getElementById("music-eq");
   var lyricBtn = document.getElementById("music-lyric-btn");
   var lyricPanel = document.getElementById("music-lyrics");
-  var lyricTitleEl = document.getElementById("lyric-title");
   var lyricBody = document.getElementById("lyric-body");
   var progBar = document.getElementById("music-progress-bar");
   var sideNow = document.getElementById("side-now-title");
@@ -68,11 +65,9 @@
   function progressSync() {
     if (!progBar) return;
     var d = audio.duration;
-    progBar.style.width =
-      (d && isFinite(d) ? (audio.currentTime / d) * 100 : 0) + "%";
+    progBar.style.width = (d && isFinite(d) ? (audio.currentTime / d) * 100 : 0) + "%";
   }
 
-  /* ---------- 歌词引擎（LRC 同步） ---------- */
   var lyricLines = [];
   var lyricCur = -1;
 
@@ -110,7 +105,6 @@
 
   function loadLyric(idx) {
     var t = TRACKS[idx];
-    if (lyricTitleEl) lyricTitleEl.textContent = t.title;
     lyricLines = [];
     setLyricDom();
     if (!t.lyric || !lyricBody) return;
@@ -142,7 +136,6 @@
     var el = lyricBody.firstElementChild;
     if (!el) return;
     el.textContent = idx >= 0 && lyricLines[idx].text ? lyricLines[idx].text : "♪";
-    /* 重新触发换行动画 */
     el.classList.remove("active");
     void el.offsetWidth;
     el.classList.add("active");
@@ -152,7 +145,7 @@
     if (!lyricPanel) return;
     var open = lyricPanel.hidden;
     lyricPanel.hidden = !open;
-    if (dock) dock.classList.toggle("lyric-open", open);
+    dock.classList.toggle("lyric-open", open);
     if (open) syncLyric();
   }
 
@@ -167,24 +160,20 @@
     titleEl.textContent = t.artist ? t.title + " · " + t.artist : t.title;
     if (sideNow) {
       sideNow.textContent = audio.paused
-        ? "♪ 还没有播放～"
-        : t.artist
-          ? "♪ " + t.title + " · " + t.artist
-          : "♪ " + t.title;
+        ? "未在播放 · 点击左下角收听"
+        : "♪ " + (t.artist ? t.title + " · " + t.artist : t.title);
     }
     eq.classList.toggle("playing", !audio.paused && !audio.muted);
     dock.classList.toggle("playing", !audio.paused && !audio.muted);
-    dock.classList.toggle("muted", audio.muted);
   }
 
   function play() {
     if (!audio.src) audio.src = TRACKS[state.idx].file;
     var p = audio.play();
     if (p && p.catch) p.catch(function () {});
-    /* 播放时自动弹出歌词面板 */
     if (lyricPanel) {
       lyricPanel.hidden = false;
-      if (dock) dock.classList.add("lyric-open");
+      dock.classList.add("lyric-open");
       syncLyric();
     }
   }
@@ -210,36 +199,33 @@
   audio.addEventListener("timeupdate", syncLyric);
   audio.addEventListener("timeupdate", progressSync);
   audio.addEventListener("timeupdate", function () {
-    /* 节流：每 3 秒记一次进度，防止突然切页丢位置 */
     if (Date.now() - lastSave > 3000) {
       lastSave = Date.now();
       saveSession();
     }
   });
-  audio.addEventListener("play", function () { saveSession(true); });
+  audio.addEventListener("play", function () { saveSession(true); update(); });
   audio.addEventListener("pause", function () {
-    /* 暂停时收起歌词，只让页面干净地展示内容 */
     if (lyricPanel) lyricPanel.hidden = true;
-    if (dock) dock.classList.remove("lyric-open");
+    dock.classList.remove("lyric-open");
     saveSession(false);
+    update();
   });
+
   playBtn.addEventListener("click", toggle);
   nextBtn.addEventListener("click", next);
   if (lyricBtn) lyricBtn.addEventListener("click", toggleLyric);
 
-  /* 离开/隐藏页面时存档，切换页面后自动接上 BGM */
   window.addEventListener("pagehide", function () { saveSession(); });
   document.addEventListener("visibilitychange", function () {
     if (document.visibilityState === "hidden") saveSession();
   });
 
-  /* 默认关闭：不自动播放，等用户点击 */
   update();
 
-  /* 续播：上个页面正在播放时，进入本页自动接上（不掉 BGM） */
   if (resumePlaying) {
     audio.src = TRACKS[state.idx].file;
-    audio.load(); /* 强制加载：让 loadedmetadata 必然触发，把续播进度写进元素 */
+    audio.load();
     audio.addEventListener(
       "loadedmetadata",
       function () {
@@ -249,8 +235,6 @@
       },
       { once: true }
     );
-    /* 先把「暂停 + 续播位置」存档（play 事件触发后会改写为 playing）：
-       手机端被自动播放策略拦住时保留进度，点一下就从上次位置继续 */
     saveSession(false, resumeTime);
     play();
     update();

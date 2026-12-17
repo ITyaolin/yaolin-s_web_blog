@@ -493,11 +493,72 @@ static int line_is_blank(const char *s) {
 }
 
 static void emit_code_block(Buf *out, const Buf *lang, const Buf *code) {
-  buf_puts(out, "<pre><code class=\"lang-");
-  buf_puts(out, lang->n ? lang->s : "text");
+  const char *lg = lang->n ? lang->s : "text";
+  buf_puts(out, "<div class=\"code-block\"><div class=\"code-head\"><span class=\"code-lang\">");
+  buf_escape_html(out, lg);
+  buf_puts(out, "</span><button type=\"button\" class=\"code-copy\" aria-label=\"复制代码\">复制</button></div><pre><code class=\"lang-");
+  buf_escape_html(out, lg);
   buf_puts(out, "\">");
   buf_puts(out, code->n ? code->s : "");
-  buf_puts(out, "</code></pre>");
+  buf_puts(out, "</code></pre></div>");
+}
+
+/* 解析一行表格：| a | b | -> 拆出单元格（支持首尾有无 |） */
+static int split_table_row(const char *s, StrList *cells) {
+  const char *p = s;
+  while (*p == ' ' || *p == '\t') p++;
+  if (!strchr(p, '|')) return 0;
+  if (*p == '|') p++;
+  size_t len = strlen(p);
+  while (len && (p[len - 1] == ' ' || p[len - 1] == '\t')) len--;
+  if (len && p[len - 1] == '|') len--;
+  const char *end = p + len;
+  while (p <= end) {
+    const char *bar = memchr(p, '|', (size_t)(end - p));
+    const char *seg_end = bar ? bar : end;
+    const char *a = p;
+    const char *b = seg_end;
+    while (a < b && (*a == ' ' || *a == '\t')) a++;
+    while (b > a && (b[-1] == ' ' || b[-1] == '\t')) b--;
+    sl_push_n(cells, a, (size_t)(b - a));
+    if (!bar) break;
+    p = bar + 1;
+  }
+  return cells->n > 0;
+}
+
+/* 判断一行是否为表格分隔线（如 | --- | :---: | ---: |） */
+static int is_table_sep(const char *s) {
+  StrList cols = {0};
+  if (!split_table_row(s, &cols) || cols.n == 0) {
+    sl_free(&cols);
+    return 0;
+  }
+  int ok = 1;
+  for (size_t i = 0; i < cols.n; i++) {
+    const char *c = cols.v[i];
+    size_t n = strlen(c);
+    if (n < 3) { ok = 0; break; }
+    size_t j = 0;
+    if (c[j] == ':') j++;
+    size_t dashes = 0;
+    while (j < n && c[j] == '-') { dashes++; j++; }
+    if (j < n && c[j] == ':') j++;
+    if (dashes < 2 || j != n) { ok = 0; break; }
+  }
+  sl_free(&cols);
+  return ok;
+}
+
+static const char *table_col_align(const char *sep) {
+  size_t n = strlen(sep);
+  if (!n) return "";
+  int l = (sep[0] == ':');
+  int r = (sep[n - 1] == ':');
+  if (l && r) return " style=\"text-align:center\"";
+  if (r) return " style=\"text-align:right\"";
+  if (l) return " style=\"text-align:left\"";
+  return "";
 }
 
 static void render_markdown(const char *md, Buf *out, HeadList *heads) {
@@ -649,7 +710,80 @@ static void render_markdown(const char *md, Buf *out, HeadList *heads) {
     }
     CLOSE_QUOTE();
 
-    /* 列表 */
+    /* 表格：当前行含 | 且下一行是分隔线 */
+    if (nl && strchr(line.s, '|')) {
+      const char *next_start = nl + 1;
+      const char *next_nl = strchr(next_start, '\n');
+      size_t next_len = next_nl ? (size_t)(next_nl - next_start) : strlen(next_start);
+      if (next_len && next_start[next_len - 1] == '\r') next_len--;
+      char *next_raw = xstrndup(next_start, next_len);
+      Buf next_line;
+      buf_init(&next_line);
+      buf_escape_html(&next_line, next_raw);
+      free(next_raw);
+
+      if (is_table_sep(next_line.s)) {
+        CLOSE_LIST();
+        CLOSE_QUOTE();
+        StrList headers = {0}, aligns = {0};
+        split_table_row(line.s, &headers);
+        split_table_row(next_line.s, &aligns);
+
+        buf_puts(out, "<div class=\"table-wrap\"><table><thead><tr>");
+        for (size_t ci = 0; ci < headers.n; ci++) {
+          const char *al = ci < aligns.n ? table_col_align(aligns.v[ci]) : "";
+          buf_puts(out, "<th");
+          buf_puts(out, al);
+          buf_puts(out, ">");
+          inline_fmt(out, headers.v[ci]);
+          buf_puts(out, "</th>");
+        }
+        buf_puts(out, "</tr></thead><tbody>");
+
+        /* 消费表头和分隔线之后的数据行 */
+        cur = next_nl ? next_nl + 1 : next_start + next_len;
+        while (*cur) {
+          const char *rnl = strchr(cur, '\n');
+          size_t rlen = rnl ? (size_t)(rnl - cur) : strlen(cur);
+          if (rlen && cur[rlen - 1] == '\r') rlen--;
+          char *rraw = xstrndup(cur, rlen);
+          Buf rline;
+          buf_init(&rline);
+          buf_escape_html(&rline, rraw);
+          free(rraw);
+          if (line_is_blank(rline.s) || !strchr(rline.s, '|')) {
+            buf_free(&rline);
+            break;
+          }
+          StrList rcells = {0};
+          split_table_row(rline.s, &rcells);
+          buf_puts(out, "<tr>");
+          for (size_t ci = 0; ci < headers.n; ci++) {
+            const char *al = ci < aligns.n ? table_col_align(aligns.v[ci]) : "";
+            buf_puts(out, "<td");
+            buf_puts(out, al);
+            buf_puts(out, ">");
+            if (ci < rcells.n) inline_fmt(out, rcells.v[ci]);
+            buf_puts(out, "</td>");
+          }
+          buf_puts(out, "</tr>");
+          sl_free(&rcells);
+          buf_free(&rline);
+          if (!rnl) { cur += rlen; break; }
+          cur = rnl + 1;
+        }
+        buf_puts(out, "</tbody></table></div>");
+        sl_free(&headers);
+        sl_free(&aligns);
+        buf_free(&next_line);
+        buf_free(&line);
+        if (!*cur) break;
+        continue;
+      }
+      buf_free(&next_line);
+    }
+
+    /* 列表（支持任务列表 - [x] / - [ ]） */
     {
       const char *p = line.s;
       while (*p == ' ' || *p == '\t') p++;
@@ -673,9 +807,21 @@ static void render_markdown(const char *md, Buf *out, HeadList *heads) {
           list_type = t;
           buf_puts(out, t == 1 ? "<ul>" : "<ol>");
         }
-        buf_puts(out, "<li>");
-        inline_fmt(out, txt);
-        buf_puts(out, "</li>");
+        if (t == 1 && txt[0] == '[' && (txt[1] == ' ' || txt[1] == 'x' || txt[1] == 'X') &&
+            txt[2] == ']' && (txt[3] == ' ' || txt[3] == '\t')) {
+          int checked = (txt[1] == 'x' || txt[1] == 'X');
+          const char *rest = txt + 4;
+          while (*rest == ' ' || *rest == '\t') rest++;
+          buf_puts(out, checked
+            ? "<li class=\"task-item\"><span class=\"task-box checked\" aria-hidden=\"true\">✓</span>"
+            : "<li class=\"task-item\"><span class=\"task-box\" aria-hidden=\"true\"></span>");
+          inline_fmt(out, rest);
+          buf_puts(out, "</li>");
+        } else {
+          buf_puts(out, "<li>");
+          inline_fmt(out, txt);
+          buf_puts(out, "</li>");
+        }
         buf_free(&line);
         if (!nl) break;
         cur = nl + 1;
@@ -868,7 +1014,10 @@ typedef struct {
   char   *title;
   char   *date;
   char   *summary;
+  char   *cover;
   char   *content;
+  int     pinned;
+  int     draft;
   StrList tags;
 } Post;
 
@@ -877,9 +1026,15 @@ static void post_free(Post *p) {
   free(p->title);
   free(p->date);
   free(p->summary);
+  free(p->cover);
   free(p->content);
   sl_free(&p->tags);
   memset(p, 0, sizeof *p);
+}
+
+static int parse_bool_val(const char *s) {
+  return !strcmp(s, "true") || !strcmp(s, "TRUE") || !strcmp(s, "True") ||
+         !strcmp(s, "1") || !strcmp(s, "yes") || !strcmp(s, "YES");
 }
 
 /* key 允许 [A-Za-z0-9_] 与中日韩汉字 */
@@ -992,6 +1147,17 @@ static Post parse_md_file(const char *name, const char *text) {
           } else if (!strcmp(key, "summary")) {
             free(p.summary);
             p.summary = strip_quotes_dup(val);
+          } else if (!strcmp(key, "cover")) {
+            free(p.cover);
+            p.cover = strip_quotes_dup(val);
+          } else if (!strcmp(key, "pin") || !strcmp(key, "pinned")) {
+            char *clean = strip_quotes_dup(val);
+            p.pinned = parse_bool_val(clean);
+            free(clean);
+          } else if (!strcmp(key, "draft")) {
+            char *clean = strip_quotes_dup(val);
+            p.draft = parse_bool_val(clean);
+            free(clean);
           } else if (!strcmp(key, "tags")) {
             size_t vn = strlen(val);
             if (vn >= 2 && val[0] == '[' && val[vn - 1] == ']') {
@@ -1000,7 +1166,9 @@ static Post parse_md_file(const char *name, const char *text) {
               while (*tok) {
                 char *comma = strchr(tok, ',');
                 size_t tn = comma ? (size_t)(comma - tok) : strlen(tok);
-                char *item = trim_dup(xstrndup(tok, tn));
+                char *raw_item = xstrndup(tok, tn);
+                char *item = trim_dup(raw_item);
+                free(raw_item);
                 char *clean = strip_quotes_dup(item);
                 if (*clean) sl_push(&p.tags, clean);
                 free(clean);
@@ -1123,7 +1291,8 @@ static StrList load_covers(const char *root) {
     sl_push(&list, "img/hero.jpg");
     return list;
   }
-  const char *p = strstr(src, "COVERS");
+  const char *p = strstr(src, "var COVERS = [");
+  if (!p) p = strstr(src, "COVERS = [");
   if (p) p = strchr(p, '[');
   if (p) {
     p++;
@@ -1158,7 +1327,19 @@ typedef struct {
   char *header;
   char *widgets;
   char *footer;
+  char *scripts;
 } Chrome;
+
+static char *extract_between(const char *src, const char *start_m, const char *end_m) {
+  const char *a = strstr(src, start_m);
+  if (!a) return NULL;
+  a += strlen(start_m);
+  while (*a == '\r' || *a == '\n') a++;
+  const char *b = strstr(a, end_m);
+  if (!b) return NULL;
+  while (b > a && (b[-1] == '\r' || b[-1] == '\n' || b[-1] == ' ' || b[-1] == '\t')) b--;
+  return xstrndup(a, (size_t)(b - a));
+}
 
 static Chrome load_chrome(const char *root) {
   Buf path;
@@ -1169,13 +1350,25 @@ static Chrome load_chrome(const char *root) {
   buf_free(&path);
 
   Chrome c;
-  c.header = extract_block(src, "<header class=\"ds-header-wrapper\">", "</header>", 1);
-  c.widgets = extract_block(src, "<!-- 看板娘（右侧） -->", "<script src=\"js/markdown.js\"", 0);
-  c.footer = extract_block(src, "<footer class=\"site-footer\">", "</footer>", 1);
+  c.header = extract_between(src, "<!-- CHROME:HEADER:START -->", "<!-- CHROME:HEADER:END -->");
+  if (!c.header) c.header = extract_block(src, "<header", "</header>", 1);
+  c.footer = extract_between(src, "<!-- CHROME:FOOTER:START -->", "<!-- CHROME:FOOTER:END -->");
+  if (!c.footer) c.footer = extract_block(src, "<footer", "</footer>", 1);
+  c.widgets = extract_between(src, "<!-- CHROME:WIDGETS:START -->", "<!-- CHROME:WIDGETS:END -->");
+  if (!c.widgets) c.widgets = extract_block(src, "<!-- 看板娘（右侧） -->", "<script ", 0);
+  c.scripts = extract_between(src, "<!-- CHROME:STATIC_SCRIPTS:START -->", "<!-- CHROME:STATIC_SCRIPTS:END -->");
   free(src);
 
   if (!c.header || !c.widgets || !c.footer)
-    die("post.html 的结构变了：找不到导航 / 看板娘 / 页脚区块（需要更新 tools/render.c 的截取标记）");
+    die("post.html 的结构变了：找不到导航 / 浮件 / 页脚区块（需要更新 post.html 的 CHROME 标记）");
+  if (!c.scripts) {
+    const char *def =
+      "  <script src=\"js/store.js\"></script>\n"
+      "  <script src=\"js/effects.js\" defer></script>\n"
+      "  <script src=\"js/music.js\" defer></script>\n"
+      "  <script src=\"js/kanban.js\" defer></script>";
+    c.scripts = xstrndup(def, strlen(def));
+  }
   return c;
 }
 
@@ -1256,24 +1449,34 @@ static void render_page(const Post *p, const Chrome *c, const char *cover, const
   buf_puts(out, "  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n");
   buf_puts(out, "  <title>");
   buf_escape_html(out, p->title);
-  buf_puts(out, " · yaolin 博客</title>\n");
+  buf_puts(out, " · yaolin 的小站</title>\n");
+  buf_puts(out, "  <link rel=\"icon\" href=\"img/neko.jpg\">\n");
   buf_puts(out, "  <meta name=\"description\" content=\"");
   buf_escape_html(out, p->summary);
   buf_puts(out, "\">\n");
+  buf_puts(out, "  <meta property=\"og:type\" content=\"article\">\n");
+  buf_puts(out, "  <meta property=\"og:title\" content=\"");
+  buf_escape_html(out, p->title);
+  buf_puts(out, "\">\n");
+  buf_puts(out, "  <meta property=\"og:description\" content=\"");
+  buf_escape_html(out, p->summary);
+  buf_puts(out, "\">\n");
+  buf_puts(out, "  <link rel=\"alternate\" type=\"application/rss+xml\" title=\"yaolin 博客\" href=\"feed.xml\">\n");
   buf_puts(out, "  <link rel=\"stylesheet\" href=\"css/style.css\">\n");
   buf_puts(out, "  ");
   buf_puts(out, GENERATED_MARK);
   buf_puts(out, "\n</head>\n<body data-page=\"static\">\n");
+  buf_puts(out, "  <div class=\"read-progress\" id=\"read-progress\" aria-hidden=\"true\"></div>\n");
 
   buf_puts(out, c->header);
   buf_puts(out, "\n\n  <main class=\"container post-layout\">\n");
   buf_puts(out, "    <article id=\"post-article\" class=\"post-article\">");
 
-  buf_puts(out, "<div class=\"post-cover\"><img src=\"");
-  buf_puts(out, cover);
+  buf_puts(out, "<figure class=\"post-cover\"><img src=\"");
+  buf_escape_html(out, cover);
   buf_puts(out, "\" alt=\"");
   buf_escape_html(out, p->title);
-  buf_puts(out, "\"></div><header class=\"post-head\"><h1>");
+  buf_puts(out, "\"></figure><header class=\"post-head\"><h1>");
   buf_escape_html(out, p->title);
   buf_puts(out, "</h1><div class=\"post-meta\"><time datetime=\"");
   buf_escape_html(out, p->date);
@@ -1281,11 +1484,12 @@ static void render_page(const Post *p, const Chrome *c, const char *cover, const
   char *fd = format_date(p->date);
   buf_puts(out, fd);
   free(fd);
-  buf_printf(out, "</time><span class=\"dot\">·</span><span>%d 分钟读完</span></div>",
+  buf_printf(out, "</time><span class=\"dot\">·</span><span>约 %d 分钟阅读</span>",
              reading_minutes(p->content));
-  buf_puts(out, "<div class=\"card-tags\">");
+  if (p->pinned) buf_puts(out, "<span class=\"dot\">·</span><span class=\"pin-pill\">置顶</span>");
+  buf_puts(out, "</div><div class=\"card-tags\">");
   for (size_t i = 0; i < p->tags.n; i++) {
-    buf_puts(out, "<span class=\"chip\">");
+    buf_puts(out, "<span class=\"chip\"># ");
     buf_escape_html(out, p->tags.v[i]);
     buf_puts(out, "</span>");
   }
@@ -1345,11 +1549,9 @@ static void render_page(const Post *p, const Chrome *c, const char *cover, const
   buf_puts(out, c->footer);
   buf_puts(out, "\n\n");
   buf_puts(out, c->widgets);
-  buf_puts(out, "\n\n  <script src=\"js/store.js\"></script>\n");
-  buf_puts(out, "  <script src=\"js/kanban.js\" defer></script>\n");
-  buf_puts(out, "  <script src=\"js/music.js\" defer></script>\n");
-  buf_puts(out, "  <script src=\"js/effects.js\" defer></script>\n");
-  buf_puts(out, "</body>\n</html>\n");
+  buf_puts(out, "\n\n");
+  buf_puts(out, c->scripts);
+  buf_puts(out, "\n</body>\n</html>\n");
   free(self_url);
 
   buf_free(&content_html);
@@ -1357,13 +1559,55 @@ static void render_page(const Post *p, const Chrome *c, const char *cover, const
   hl_free(&heads);
 }
 
-/* ========================= posts.json ========================= */
+/* ========================= posts.json / feed.xml / sitemap.xml ========================= */
 
-static void build_manifest(const Post *posts, size_t n, Buf *out) {
+static const char *resolve_cover(const Post *p, const StrList *covers) {
+  if (p->cover && p->cover[0]) return p->cover;
+  return covers->v[cover_hash(p->id) % covers->n];
+}
+
+static char *load_site_origin(const char *root) {
+  Buf path;
+  buf_init(&path);
+  buf_printf(&path, "%s/CNAME", root);
+  char *raw = read_file(path.s, NULL);
+  buf_free(&path);
+  if (raw) {
+    char *dom = trim_dup(raw);
+    free(raw);
+    if (*dom) {
+      Buf url;
+      buf_init(&url);
+      if (!strncmp(dom, "http://", 7) || !strncmp(dom, "https://", 8)) buf_puts(&url, dom);
+      else { buf_puts(&url, "https://"); buf_puts(&url, dom); }
+      while (url.n && url.s[url.n - 1] == '/') url.s[--url.n] = '\0';
+      free(dom);
+      return url.s;
+    }
+    free(dom);
+  }
+  return xstrndup("https://yaolin.fun", strlen("https://yaolin.fun"));
+}
+
+static void xml_escape(Buf *b, const char *s) {
+  for (const char *p = s; *p; p++) {
+    switch (*p) {
+      case '&': buf_puts(b, "&amp;"); break;
+      case '<': buf_puts(b, "&lt;"); break;
+      case '>': buf_puts(b, "&gt;"); break;
+      case '"': buf_puts(b, "&quot;"); break;
+      case '\'': buf_puts(b, "&apos;"); break;
+      default: buf_putc(b, (unsigned char)*p); break;
+    }
+  }
+}
+
+static void build_manifest(const Post *posts, size_t n, const StrList *covers, Buf *out) {
   buf_puts(out, "[\n");
   for (size_t i = 0; i < n; i++) {
     const Post *p = &posts[i];
     char *url = post_url(p->id);
+    const char *cov = resolve_cover(p, covers);
     buf_puts(out, "  {\n    \"id\": \"");
     json_escape(out, p->id);
     buf_puts(out, "\",\n    \"title\": \"");
@@ -1379,7 +1623,11 @@ static void build_manifest(const Post *posts, size_t n, Buf *out) {
     }
     buf_puts(out, "],\n    \"summary\": \"");
     json_escape(out, p->summary);
-    buf_puts(out, "\",\n    \"url\": \"");
+    buf_puts(out, "\",\n    \"cover\": \"");
+    json_escape(out, cov);
+    buf_puts(out, "\",\n    \"pinned\": ");
+    buf_puts(out, p->pinned ? "true" : "false");
+    buf_puts(out, ",\n    \"url\": \"");
     json_escape(out, url);
     buf_puts(out, "\",\n    \"minutes\": ");
     buf_printf(out, "%d", reading_minutes(p->content));
@@ -1391,6 +1639,57 @@ static void build_manifest(const Post *posts, size_t n, Buf *out) {
     free(url);
   }
   buf_puts(out, "]\n");
+}
+
+static void build_rss(const Post *posts, size_t n, const char *origin, Buf *out) {
+  buf_puts(out, "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n");
+  buf_puts(out, "<rss version=\"2.0\">\n<channel>\n");
+  buf_puts(out, "  <title>yaolin 的笔记本</title>\n");
+  buf_puts(out, "  <link>"); xml_escape(out, origin); buf_puts(out, "/</link>\n");
+  buf_puts(out, "  <description>代码、折腾记录与日常碎片。</description>\n");
+  buf_puts(out, "  <language>zh-cn</language>\n");
+  size_t limit = n < 20 ? n : 20;
+  for (size_t i = 0; i < limit; i++) {
+    const Post *p = &posts[i];
+    char *url = post_url(p->id);
+    buf_puts(out, "  <item>\n");
+    buf_puts(out, "    <title>"); xml_escape(out, p->title); buf_puts(out, "</title>\n");
+    buf_puts(out, "    <link>"); xml_escape(out, origin); buf_putc(out, '/'); xml_escape(out, url); buf_puts(out, "</link>\n");
+    buf_puts(out, "    <guid>"); xml_escape(out, origin); buf_putc(out, '/'); xml_escape(out, url); buf_puts(out, "</guid>\n");
+    buf_puts(out, "    <pubDate>"); xml_escape(out, p->date); buf_puts(out, "</pubDate>\n");
+    buf_puts(out, "    <description>"); xml_escape(out, p->summary); buf_puts(out, "</description>\n");
+    buf_puts(out, "  </item>\n");
+    free(url);
+  }
+  buf_puts(out, "</channel>\n</rss>\n");
+}
+
+static void build_sitemap(const Post *posts, size_t n, const char *origin, Buf *out) {
+  static const char *PAGES[] = {"", "home.html", "friends.html", "about.html"};
+  buf_puts(out, "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n");
+  buf_puts(out, "<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n");
+  for (size_t i = 0; i < 4; i++) {
+    buf_puts(out, "  <url><loc>");
+    xml_escape(out, origin);
+    buf_putc(out, '/');
+    xml_escape(out, PAGES[i]);
+    buf_puts(out, "</loc></url>\n");
+  }
+  for (size_t i = 0; i < n; i++) {
+    const Post *p = &posts[i];
+    char *url = post_url(p->id);
+    buf_puts(out, "  <url><loc>");
+    xml_escape(out, origin);
+    buf_putc(out, '/');
+    xml_escape(out, url);
+    buf_puts(out, "</loc><lastmod>");
+    size_t dlen = strlen(p->date);
+    if (dlen > 10) dlen = 10;
+    buf_putn(out, p->date, dlen);
+    buf_puts(out, "</lastmod></url>\n");
+    free(url);
+  }
+  buf_puts(out, "</urlset>\n");
 }
 
 /* ========================= 扫描 / 排序 ========================= */
@@ -1417,6 +1716,7 @@ static int is_config_file(const char *name) {
 
 static int post_cmp(const void *pa, const void *pb) {
   const Post *a = (const Post *)pa, *b = (const Post *)pb;
+  if (a->pinned != b->pinned) return b->pinned - a->pinned; /* 置顶优先 */
   DateKey ka = parse_date_key(a->date), kb = parse_date_key(b->date);
   int c = date_key_cmp(&kb, &ka); /* 日期倒序 */
   if (c) return c;
@@ -1429,22 +1729,46 @@ static void usage(FILE *f) {
   fprintf(f,
           "用法: %s [选项]\n"
           "  --root DIR   站点根目录（默认 .）\n"
-          "  --check      只检查静态页/清单是否已是最新，过期则退出码 1\n"
+          "  --check      只检查静态页/清单/RSS 是否已是最新，过期则退出码 1\n"
           "  --prune      删除源文章已不存在的旧静态页\n"
+          "  --drafts     包含 draft: true 的草稿文章（本地预览用）\n"
           "  -q, --quiet  少说话\n"
           "  -h, --help   显示本帮助\n",
           g_prog);
 }
 
+static void emit_artifact(const char *path, const Buf *data, int check, size_t *changed,
+                          size_t *same, int *failures) {
+  if (check) {
+    size_t old = 0;
+    char *prev_data = read_file(path, &old);
+    if (!prev_data || old != data->n || memcmp(prev_data, data->s, data->n) != 0) {
+      printf("%s  %s\n", prev_data ? "过期" : "缺失", path);
+      (*failures)++;
+    }
+    free(prev_data);
+  } else {
+    int ch = 0;
+    if (write_if_changed(path, data->s, data->n, &ch) != 0) (*failures)++;
+    else if (ch) {
+      (*changed)++;
+      if (!g_quiet) printf("写入 %s\n", path);
+    } else {
+      (*same)++;
+    }
+  }
+}
+
 int main(int argc, char **argv) {
   const char *root = ".";
-  int check = 0, prune = 0;
+  int check = 0, prune = 0, include_drafts = 0;
 
   for (int i = 1; i < argc; i++) {
     const char *a = argv[i];
     if (!strcmp(a, "--root") && i + 1 < argc) root = argv[++i];
     else if (!strcmp(a, "--check")) check = 1;
     else if (!strcmp(a, "--prune")) prune = 1;
+    else if (!strcmp(a, "--drafts")) include_drafts = 1;
     else if (!strcmp(a, "-q") || !strcmp(a, "--quiet")) g_quiet = 1;
     else if (!strcmp(a, "-h") || !strcmp(a, "--help")) { usage(stdout); return 0; }
     else { usage(stderr); return 2; }
@@ -1452,6 +1776,7 @@ int main(int argc, char **argv) {
 
   Chrome chrome = load_chrome(root);
   StrList covers = load_covers(root);
+  char *origin = load_site_origin(root);
 
   Buf dirpath;
   buf_init(&dirpath);
@@ -1477,13 +1802,19 @@ int main(int argc, char **argv) {
       continue;
     }
     buf_free(&fp);
+    Post parsed = parse_md_file(de->d_name, text);
+    free(text);
+    if (parsed.draft && !include_drafts) {
+      if (!g_quiet) printf("跳过草稿 %s\n", de->d_name);
+      post_free(&parsed);
+      continue;
+    }
     if (n == cap) {
       cap = cap ? cap * 2 : 8;
       posts = realloc(posts, cap * sizeof *posts);
       if (!posts) die("内存不足");
     }
-    posts[n++] = parse_md_file(de->d_name, text);
-    free(text);
+    posts[n++] = parsed;
   }
   closedir(d);
   buf_free(&dirpath);
@@ -1498,7 +1829,7 @@ int main(int argc, char **argv) {
 
   for (size_t i = 0; i < n; i++) {
     const Post *p = &posts[i];
-    const char *cover = covers.v[cover_hash(p->id) % covers.n];
+    const char *cover = resolve_cover(p, &covers);
     const Post *prev = (i + 1 < n) ? &posts[i + 1] : NULL;
     const Post *next = (i > 0) ? &posts[i - 1] : NULL;
 
@@ -1511,55 +1842,34 @@ int main(int argc, char **argv) {
     Buf disk;
     buf_init(&disk);
     post_disk_path(&disk, root, p->id);
-
-    if (check) {
-      size_t old = 0;
-      char *prev_data = read_file(disk.s, &old);
-      if (!prev_data || old != page.n || memcmp(prev_data, page.s, page.n) != 0) {
-        printf("%s  %s\n", prev_data ? "过期" : "缺失", disk.s);
-        failures++;
-      }
-      free(prev_data);
-    } else {
-      int ch = 0;
-      if (write_if_changed(disk.s, page.s, page.n, &ch) != 0) failures++;
-      else if (ch) {
-        changed++;
-        if (!g_quiet) printf("写入 %s\n", disk.s);
-      } else {
-        same++;
-      }
-    }
+    emit_artifact(disk.s, &page, check, &changed, &same, &failures);
     buf_free(&disk);
     buf_free(&page);
   }
 
   /* posts.json */
-  Buf manifest;
+  Buf manifest, mpath;
   buf_init(&manifest);
-  build_manifest(posts, n, &manifest);
-
-  Buf mpath;
   buf_init(&mpath);
+  build_manifest(posts, n, &covers, &manifest);
   buf_printf(&mpath, "%s/posts.json", root);
-  if (check) {
-    size_t old = 0;
-    char *prev_data = read_file(mpath.s, &old);
-    if (!prev_data || old != manifest.n || memcmp(prev_data, manifest.s, manifest.n) != 0) {
-      printf("%s  %s\n", prev_data ? "过期" : "缺失", mpath.s);
-      failures++;
-    }
-    free(prev_data);
-  } else {
-    int ch = 0;
-    if (write_if_changed(mpath.s, manifest.s, manifest.n, &ch) != 0) failures++;
-    else if (ch) {
-      changed++;
-      if (!g_quiet) printf("写入 %s（%lu 篇）\n", mpath.s, (unsigned long)n);
-    } else {
-      same++;
-    }
-  }
+  emit_artifact(mpath.s, &manifest, check, &changed, &same, &failures);
+
+  /* feed.xml (RSS 2.0) */
+  Buf rss, rpath;
+  buf_init(&rss);
+  buf_init(&rpath);
+  build_rss(posts, n, origin, &rss);
+  buf_printf(&rpath, "%s/feed.xml", root);
+  emit_artifact(rpath.s, &rss, check, &changed, &same, &failures);
+
+  /* sitemap.xml */
+  Buf smap, spath;
+  buf_init(&smap);
+  buf_init(&spath);
+  build_sitemap(posts, n, origin, &smap);
+  buf_printf(&spath, "%s/sitemap.xml", root);
+  emit_artifact(spath.s, &smap, check, &changed, &same, &failures);
 
   /* 清理静态页：
        - posts/ 里源文章已不存在的旧页（--prune 才删）
@@ -1647,7 +1957,13 @@ int main(int argc, char **argv) {
   free(chrome.header);
   free(chrome.widgets);
   free(chrome.footer);
+  free(chrome.scripts);
+  free(origin);
   buf_free(&manifest);
   buf_free(&mpath);
+  buf_free(&rss);
+  buf_free(&rpath);
+  buf_free(&smap);
+  buf_free(&spath);
   return rc;
 }

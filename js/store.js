@@ -1,86 +1,17 @@
 "use strict";
 
 /* ============================================================
- * 本地发布与文章仓库
- * - localStorage：浏览器本机索引（写作台发布 / 兼容层）
- * - posts/ 文件夹：真正的文章仓库（.md 自动检测 + 自动保存）
- *   博客首页会自动检测 posts/ 里的 .md/.txt 并展示；
- *   写作台发布时自动把文章写进该文件夹。
+ * 文章仓库与全局主题
+ * - 数据源 1：posts.json（tools/render.c 构建产物，静态托管和本地预览均可用）
+ * - 数据源 2：posts/ 目录自动扫描（本地 python http.server 写完即看，无需先构建）
+ * - 封面壁纸池 COVERS 由 tools/render.c 启动时同步读取，保持单一事实来源
  * ============================================================ */
 
-var PUBLISHED_KEY = "yaolin-published-posts";
-var DIR_HANDLE_DB = "yaolin-blog";
-var DIR_HANDLE_STORE = "handles";
-var DIR_HANDLE_KEY = "post-dir";
-
-/* ---------- localStorage 索引 ---------- */
-function getPublishedPosts() {
-  try {
-    var raw = localStorage.getItem(PUBLISHED_KEY);
-    var list = raw ? JSON.parse(raw) : [];
-    return Array.isArray(list) ? list : [];
-  } catch (e) {
-    return [];
-  }
-}
-function savePublishedPosts(list) {
-  localStorage.setItem(PUBLISHED_KEY, JSON.stringify(list));
-}
-function upsertPublishedPost(post) {
-  var list = getPublishedPosts();
-  var i = list.findIndex(function (p) { return p.id === post.id; });
-  if (i >= 0) list[i] = post;
-  else list.unshift(post);
-  savePublishedPosts(list);
-  return list;
-}
-function deletePublishedPost(id) {
-  var list = getPublishedPosts().filter(function (p) { return p.id !== id; });
-  savePublishedPosts(list);
-  return list;
+function parseBool(v) {
+  return /^(true|1|yes)$/i.test(String(v || "").trim());
 }
 
-/* ---------- 文章文件夹句柄（IndexedDB 持久化） ---------- */
-function openDirHandleDB() {
-  return new Promise(function (resolve, reject) {
-    var req = indexedDB.open(DIR_HANDLE_DB, 1);
-    req.onupgradeneeded = function () {
-      if (!req.result.objectStoreNames.contains(DIR_HANDLE_STORE)) {
-        req.result.createObjectStore(DIR_HANDLE_STORE);
-      }
-    };
-    req.onsuccess = function () { resolve(req.result); };
-    req.onerror = function () { reject(req.error); };
-  });
-}
-async function getDirHandle() {
-  try {
-    var db = await openDirHandleDB();
-    return await new Promise(function (resolve, reject) {
-      var tx = db.transaction(DIR_HANDLE_STORE, "readonly");
-      var g = tx.objectStore(DIR_HANDLE_STORE).get(DIR_HANDLE_KEY);
-      g.onsuccess = function () { resolve(g.result || null); };
-      g.onerror = function () { reject(g.error); };
-    });
-  } catch (e) {
-    return null;
-  }
-}
-async function saveDirHandle(handle) {
-  try {
-    var db = await openDirHandleDB();
-    return await new Promise(function (resolve, reject) {
-      var tx = db.transaction(DIR_HANDLE_STORE, "readwrite");
-      tx.objectStore(DIR_HANDLE_STORE).put(handle, DIR_HANDLE_KEY);
-      tx.oncomplete = function () { resolve(true); };
-      tx.onerror = function () { reject(tx.error); };
-    });
-  } catch (e) {
-    return false;
-  }
-}
-
-/* ---------- Markdown 文件解析 ---------- */
+/* ---------- Markdown 文件解析（与 tools/render.c 保持一致） ---------- */
 function parseMdFile(name, text) {
   var id = name.replace(/\.(md|txt)$/i, "");
   var front = null;
@@ -92,101 +23,46 @@ function parseMdFile(name, text) {
       var kv = line.match(/^([\w\u4e00-\u9fa5]+)\s*:\s*(.*)$/);
       if (kv) {
         var v = kv[2].trim();
-        if (/^\[.*\]$/.test(v)) v = v.slice(1, -1).split(",").map(function (s) { return s.trim().replace(/^"|"$/g, ""); }).filter(Boolean);
-        else v = v.replace(/^"|"$/g, "");
+        if (/^\[.*\]$/.test(v)) {
+          v = v
+            .slice(1, -1)
+            .split(",")
+            .map(function (s) { return s.trim().replace(/^"|"$/g, ""); })
+            .filter(Boolean);
+        } else {
+          v = v.replace(/^"|"$/g, "");
+        }
         front[kv[1]] = v;
       }
     });
     body = text.slice(m[0].length);
   }
-  var title = (front && front.title) || (body.match(/^#\s+(.+)$/m) || [])[1] || name.replace(/\.(md|txt)$/i, "");
+  var title =
+    (front && front.title) ||
+    (body.match(/^#\s+(.+)$/m) || [])[1] ||
+    id;
   var date = (front && front.date) || todayISO();
   var tags = (front && front.tags) || [];
-  if (typeof tags === "string") tags = [tags];
+  if (typeof tags === "string") tags = tags ? [tags] : [];
   return {
     id: id,
     title: title.trim(),
     date: date,
     tags: tags,
     summary: (front && front.summary) || autoSummary(body, 96),
+    cover: (front && front.cover) || "",
+    pinned: !!(front && (parseBool(front.pin) || parseBool(front.pinned))),
+    draft: !!(front && parseBool(front.draft)),
     content: body.trim(),
-    source: "folder",
   };
 }
 
-/* 生成带 front matter 的 .md 文本 */
-function buildMdFile(post) {
-  var tags = (post.tags || []).map(function (t) { return '"' + t + '"'; }).join(", ");
-  return (
-    "---\n" +
-    "title: \"" + post.title + "\"\n" +
-    "date: " + post.date + "\n" +
-    "tags: [" + tags + "]\n" +
-    "summary: \"" + post.summary + "\"\n" +
-    "---\n\n" +
-    (post.content || "") + "\n"
-  );
-}
-
-/* 配置文件（友链/站点配置等）不当作文章展示 */
 function isConfigFile(name) {
   return name === "config.txt" || name === "config.md";
 }
 
-/* ---------- 自动检测 posts/ 文件夹里的文章 ---------- */
-async function detectFolderPosts() {
-  var out = [];
-  var seen = {};
-
-  /* 通道 1：服务器目录列表（python http.server 等支持 autoindex 的服务） */
-  try {
-    var res = await fetch("posts/", { cache: "no-store" });
-    if (res.ok) {
-      var html = await res.text();
-      var re = /href="([^"#?]+\.(?:md|txt))"/gi;
-      var mm;
-      var files = [];
-      while ((mm = re.exec(html)) !== null) {
-        var name = decodeURIComponent(mm[1]).split("/").pop();
-        if (isConfigFile(name)) continue;
-        if (!seen[name]) { seen[name] = 1; files.push(name); }
-      }
-      for (var i = 0; i < files.length; i++) {
-        var r = await fetch("posts/" + encodeURIComponent(files[i]), { cache: "no-store" });
-        if (!r.ok) continue;
-        var p = parseMdFile(files[i], await r.text());
-        if (p && p.content) out.push(p);
-      }
-    }
-  } catch (e) { /* 文件夹不存在或不可访问 */ }
-
-  /* 通道 2：File System Access 授权的文件夹（可直接读写） */
-  var dir = await getDirHandle();
-  if (dir) {
-    for await (var entry of dir.values()) {
-      if (entry.kind !== "file") continue;
-      var n = entry.name;
-      if (!/\.(md|txt)$/i.test(n)) continue;
-      if (isConfigFile(n)) continue;
-      if (seen[n]) continue;
-      var f = await entry.getFile();
-      var p2 = parseMdFile(n, await f.text());
-      if (p2 && p2.content) out.push(p2);
-    }
-  }
-
-  /* 通道 3：预渲染清单。静态托管（GitHub Pages 等）没有目录列表，
-     用 tools/render.c 生成的 posts.json 兜底，文章页也换成预渲染的静态页 */
-  if (!out.length) {
-    var manifest = await detectManifestPosts();
-    for (var k = 0; k < manifest.length; k++) out.push(manifest[k]);
-  }
-
-  return out;
-}
-
-/* 读取 tools/render.c 生成的 posts.json（id/title/date/tags/summary/url/content） */
-async function detectManifestPosts() {
+/* 读取 tools/render.c 生成的 posts.json */
+async function loadManifestPosts() {
   try {
     var res = await fetch("posts.json", { cache: "no-store" });
     if (!res.ok) return [];
@@ -198,18 +74,61 @@ async function detectManifestPosts() {
   }
 }
 
-/* 全量文章：内置 + 文件夹 + 本机发布，按日期倒序 */
+/* 本地开发服务器扫描 posts/ 目录列表 */
+async function scanFolderPosts() {
+  var out = [];
+  var seen = {};
+  try {
+    var res = await fetch("posts/", { cache: "no-store" });
+    if (!res.ok) return out;
+    var html = await res.text();
+    var re = /href="([^"#?]+\.(?:md|txt))"/gi;
+    var mm;
+    var files = [];
+    while ((mm = re.exec(html)) !== null) {
+      var name = decodeURIComponent(mm[1]).split("/").pop();
+      if (isConfigFile(name)) continue;
+      if (!seen[name]) {
+        seen[name] = 1;
+        files.push(name);
+      }
+    }
+    for (var i = 0; i < files.length; i++) {
+      var r = await fetch("posts/" + encodeURIComponent(files[i]), { cache: "no-store" });
+      if (!r.ok) continue;
+      var p = parseMdFile(files[i], await r.text());
+      if (p && p.content && !p.draft) out.push(p);
+    }
+  } catch (e) {}
+  return out;
+}
+
+/* 汇总文章：优先使用预渲染清单（带静态页链接），本地新增尚未渲染的 .md 自动合并进来 */
 async function getAllPostsAsync() {
   var map = new Map();
-  POSTS.forEach(function (p) { map.set(p.id, p); });
-  (await detectFolderPosts()).forEach(function (p) { p.source = "folder"; map.set(p.id, p); });
-  getPublishedPosts().forEach(function (p) { p.source = "local"; map.set(p.id, p); });
+  var manifest = await loadManifestPosts();
+  manifest.forEach(function (p) { map.set(p.id, p); });
+
+  /* 若在本地支持目录列表的服务器上预览，补充未渲染的新文件并同步最新内容 */
+  var folder = await scanFolderPosts();
+  folder.forEach(function (p) {
+    var existing = map.get(p.id);
+    if (existing && existing.url && existing.content === p.content) return;
+    map.set(p.id, p);
+  });
+
   return Array.from(map.values()).sort(function (a, b) {
-    return new Date(b.date) - new Date(a.date);
+    var pa = a.pinned ? 1 : 0;
+    var pb = b.pinned ? 1 : 0;
+    if (pa !== pb) return pb - pa;
+    var da = Date.parse(String(a.date || "").replace(/-/g, "/")) || 0;
+    var db = Date.parse(String(b.date || "").replace(/-/g, "/")) || 0;
+    if (db !== da) return db - da;
+    return String(a.id).localeCompare(String(b.id));
   });
 }
 
-/* ---------- 封面轮换 ---------- */
+/* ---------- 封面壁纸池（tools/render.c 运行时也会读取此数组） ---------- */
 var COVERS = [
   "img/hero.jpg",
   "img/hero2.jpg",
@@ -337,6 +256,7 @@ var COVERS = [
   "img/【哲风壁纸】少女-校园背景.png",
   "img/【哲风壁纸】Hololive-二次元.png"
 ];
+
 function coverFor(p) {
   if (p && p.cover) return p.cover;
   var h = 0;
@@ -347,12 +267,13 @@ function coverFor(p) {
 
 /* ---------- 主题切换 ---------- */
 function setupTheme() {
-  var btn = document.getElementById("theme-toggle");
-  if (!btn) return;
   var saved =
     localStorage.getItem("yaolin-theme") ||
     (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
   document.documentElement.dataset.theme = saved;
+
+  var btn = document.getElementById("theme-toggle");
+  if (!btn) return;
   btn.addEventListener("click", function () {
     var next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
     document.documentElement.dataset.theme = next;
@@ -360,7 +281,6 @@ function setupTheme() {
   });
 }
 
-/* 所有页面自启动（家/友链等不依赖 app.js 的页面也能用主题） */
 if (!window.__yaolinThemeInit) {
   window.__yaolinThemeInit = true;
   setupTheme();
