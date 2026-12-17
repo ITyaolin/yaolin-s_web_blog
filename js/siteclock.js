@@ -119,11 +119,23 @@
     });
   }
 
+  var clockTimer = null;
+
   function start() {
     renderClock();
     renderFriends();
-    setInterval(renderClock, 1000);
+    if (clockTimer) {
+      clearInterval(clockTimer);
+      clockTimer = null;
+    }
+    if (document.getElementById("up-y")) {
+      clockTimer = setInterval(renderClock, 1000);
+    }
   }
+
+  window.__yaolinInitClock = function () {
+    if (window.SITE_CONFIG && window.SITE_CONFIG.ready) start();
+  };
 
   if (window.SITE_CONFIG && window.SITE_CONFIG.ready) start();
   else document.addEventListener("config-loaded", start);

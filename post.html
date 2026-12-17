@@ -42,6 +42,7 @@
   </header>
   <!-- CHROME:HEADER:END -->
 
+  <div id="pjax-container">
   <main class="container post-layout">
     <article id="post-article" class="post-article"></article>
     <aside id="post-toc" class="post-toc" hidden></aside>
@@ -52,6 +53,7 @@
     <a href="index.html" class="back-home">← 返回列表</a>
     <a id="next-post" class="post-nav-link next"></a>
   </nav>
+  </div>
 
   <!-- CHROME:FOOTER:START -->
   <footer class="site-footer">
@@ -86,12 +88,16 @@
   </div>
   <!-- CHROME:WIDGETS:END -->
 
-  <script src="js/markdown.js"></script>
-  <script src="js/app.js" defer></script>
   <!-- CHROME:STATIC_SCRIPTS:START -->
+  <script src="js/markdown.js"></script>
   <script src="js/store.js"></script>
+  <script src="js/config.js"></script>
+  <script src="js/app.js"></script>
+  <script src="js/siteclock.js" defer></script>
+  <script src="js/homefun.js" defer></script>
   <script src="js/music.js" defer></script>
   <script src="js/effects.js" defer></script>
+  <script src="js/pjax.js" defer></script>
   <script src="js/kanban.js" defer></script>
   <!-- CHROME:STATIC_SCRIPTS:END -->
 </body>

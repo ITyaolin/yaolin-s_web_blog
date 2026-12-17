@@ -1469,7 +1469,7 @@ static void render_page(const Post *p, const Chrome *c, const char *cover, const
   buf_puts(out, "  <div class=\"read-progress\" id=\"read-progress\" aria-hidden=\"true\"></div>\n");
 
   buf_puts(out, c->header);
-  buf_puts(out, "\n\n  <main class=\"container post-layout\">\n");
+  buf_puts(out, "\n\n  <div id=\"pjax-container\">\n  <main class=\"container post-layout\">\n");
   buf_puts(out, "    <article id=\"post-article\" class=\"post-article\">");
 
   buf_puts(out, "<figure class=\"post-cover\"><img src=\"");
@@ -1544,7 +1544,7 @@ static void render_page(const Post *p, const Chrome *c, const char *cover, const
   } else {
     buf_puts(out, "    <a id=\"next-post\" class=\"post-nav-link next disabled\">没有了</a>\n");
   }
-  buf_puts(out, "  </nav>\n\n");
+  buf_puts(out, "  </nav>\n  </div>\n\n");
 
   buf_puts(out, c->footer);
   buf_puts(out, "\n\n");

@@ -37,6 +37,7 @@
   audio.loop = false;
   audio.preload = "none";
   audio.muted = !!state.muted;
+  window.__yaolinAudio = audio;
 
   function saveSession(playing, time) {
     try {
@@ -60,7 +61,6 @@
   var lyricPanel = document.getElementById("music-lyrics");
   var lyricBody = document.getElementById("lyric-body");
   var progBar = document.getElementById("music-progress-bar");
-  var sideNow = document.getElementById("side-now-title");
 
   function progressSync() {
     if (!progBar) return;
@@ -158,6 +158,7 @@
   function update() {
     var t = TRACKS[state.idx];
     titleEl.textContent = t.artist ? t.title + " · " + t.artist : t.title;
+    var sideNow = document.getElementById("side-now-title");
     if (sideNow) {
       sideNow.textContent = audio.paused
         ? "未在播放 · 点击左下角收听"
@@ -166,6 +167,7 @@
     eq.classList.toggle("playing", !audio.paused && !audio.muted);
     dock.classList.toggle("playing", !audio.paused && !audio.muted);
   }
+  window.__yaolinSyncMusicUI = update;
 
   function play() {
     if (!audio.src) audio.src = TRACKS[state.idx].file;

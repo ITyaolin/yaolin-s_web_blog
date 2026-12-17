@@ -6,12 +6,6 @@
  * ============================================================ */
 
 (function () {
-  var stampEl = document.getElementById("omikuji-stamp");
-  var verseEl = document.getElementById("omikuji-verse");
-  var tipEl = document.getElementById("omikuji-tip");
-  var btn = document.getElementById("omikuji-btn");
-  if (!stampEl || !verseEl || !tipEl) return;
-
   var SLIPS = [
     { rank: "大吉", verse: "编译一遍通过，测试全绿。", tip: "宜：提交早就想推的代码 · 忌：临睡前重构核心模块" },
     { rank: "中吉", verse: "风平浪静的一天，适合慢慢收拾手头的坑。", tip: "宜：泡杯热茶看两页文档 · 忌：同时开二十个标签页" },
@@ -30,21 +24,33 @@
 
   var currentIdx = daySeed() % SLIPS.length;
 
-  function render(idx) {
-    var s = SLIPS[idx];
-    stampEl.textContent = s.rank;
-    verseEl.textContent = s.verse;
-    tipEl.textContent = s.tip;
+  function initOmikuji() {
+    var stampEl = document.getElementById("omikuji-stamp");
+    var verseEl = document.getElementById("omikuji-verse");
+    var tipEl = document.getElementById("omikuji-tip");
+    var btn = document.getElementById("omikuji-btn");
+    if (!stampEl || !verseEl || !tipEl) return;
+
+    function render(idx) {
+      var s = SLIPS[idx];
+      stampEl.textContent = s.rank;
+      verseEl.textContent = s.verse;
+      tipEl.textContent = s.tip;
+    }
+
+    render(currentIdx);
+
+    if (btn && !btn.dataset.bound) {
+      btn.dataset.bound = "1";
+      btn.addEventListener("click", function () {
+        var next = Math.floor(Math.random() * SLIPS.length);
+        if (next === currentIdx) next = (next + 1) % SLIPS.length;
+        currentIdx = next;
+        render(currentIdx);
+      });
+    }
   }
 
-  render(currentIdx);
-
-  if (btn) {
-    btn.addEventListener("click", function () {
-      var next = Math.floor(Math.random() * SLIPS.length);
-      if (next === currentIdx) next = (next + 1) % SLIPS.length;
-      currentIdx = next;
-      render(currentIdx);
-    });
-  }
+  window.__yaolinInitOmikuji = initOmikuji;
+  initOmikuji();
 })();

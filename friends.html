@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body data-page="friends">
+  <div class="read-progress" id="read-progress" aria-hidden="true"></div>
   <header class="site-header">
     <div class="container header-inner">
       <a class="site-logo" href="index.html">
@@ -38,6 +39,7 @@
     </div>
   </header>
 
+  <div id="pjax-container">
   <main class="container">
     <section class="page-banner">
       <div class="page-banner-body">
@@ -53,6 +55,7 @@
     <div class="friends-grid" id="friends-grid"></div>
     <p class="friends-tip">交换友链可以发邮件到 <code>foxfox233@qq.com</code>，带上昵称、网址和一句话简介就好。</p>
   </main>
+  </div>
 
   <footer class="site-footer">
     <div class="container footer-inner">
@@ -83,11 +86,15 @@
     <div class="music-lyrics-body" id="lyric-body"></div>
   </div>
 
+  <script src="js/markdown.js"></script>
   <script src="js/store.js"></script>
   <script src="js/config.js"></script>
+  <script src="js/app.js"></script>
+  <script src="js/siteclock.js" defer></script>
+  <script src="js/homefun.js" defer></script>
   <script src="js/music.js" defer></script>
   <script src="js/effects.js" defer></script>
-  <script src="js/siteclock.js" defer></script>
+  <script src="js/pjax.js" defer></script>
   <script src="js/kanban.js" defer></script>
 </body>
 </html>

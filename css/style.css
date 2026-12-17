@@ -76,6 +76,14 @@ body {
 }
 
 main { flex: 1; }
+#pjax-container {
+  flex: 1;
+  transition: opacity 0.14s ease;
+}
+#pjax-container.is-loading {
+  opacity: 0.55;
+  pointer-events: none;
+}
 
 ::selection {
   background: var(--accent-soft);

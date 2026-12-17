@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body data-page="index">
+  <div class="read-progress" id="read-progress" aria-hidden="true"></div>
   <header class="site-header">
     <div class="container header-inner">
       <a class="site-logo" href="index.html">
@@ -38,6 +39,7 @@
     </div>
   </header>
 
+  <div id="pjax-container">
   <main class="container">
     <section class="hero-spread" aria-label="站点封面">
       <div class="hero-copy">
@@ -114,6 +116,7 @@
       </aside>
     </div>
   </main>
+  </div>
 
   <footer class="site-footer">
     <div class="container footer-inner">
@@ -146,9 +149,13 @@
 
   <script src="js/markdown.js"></script>
   <script src="js/store.js"></script>
+  <script src="js/config.js"></script>
   <script src="js/app.js"></script>
+  <script src="js/siteclock.js" defer></script>
+  <script src="js/homefun.js" defer></script>
   <script src="js/music.js" defer></script>
   <script src="js/effects.js" defer></script>
+  <script src="js/pjax.js" defer></script>
   <script src="js/kanban.js" defer></script>
 </body>
 </html>

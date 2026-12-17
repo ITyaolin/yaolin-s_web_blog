@@ -220,6 +220,11 @@ async function initPost() {
   document.dispatchEvent(new Event("post-rendered"));
 }
 
-var page = document.body.dataset.page;
-if (page === "index") initHome();
-else if (page === "post") initPost();
+function runPageInit() {
+  var page = document.body.dataset.page;
+  if (page === "index") initHome();
+  else if (page === "post") initPost();
+}
+
+window.__yaolinInitPage = runPageInit;
+runPageInit();

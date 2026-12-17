@@ -22,20 +22,32 @@
 
   /* ---------- 文章阅读进度条 ---------- */
   var progressBar = document.getElementById("read-progress");
+  function updateProgress() {
+    if (!progressBar) return;
+    var pg = document.body.dataset.page;
+    var isPost = pg === "post" || pg === "static";
+    if (!isPost) {
+      progressBar.style.width = "0%";
+      return;
+    }
+    var doc = document.documentElement;
+    var max = doc.scrollHeight - doc.clientHeight;
+    var pct = max > 0 ? Math.min(100, Math.max(0, (window.scrollY / max) * 100)) : 0;
+    progressBar.style.width = pct.toFixed(2) + "%";
+  }
   if (progressBar) {
-    var updateProgress = function () {
-      var doc = document.documentElement;
-      var max = doc.scrollHeight - doc.clientHeight;
-      var pct = max > 0 ? Math.min(100, Math.max(0, (window.scrollY / max) * 100)) : 0;
-      progressBar.style.width = pct.toFixed(2) + "%";
-    };
     window.addEventListener("scroll", updateProgress, { passive: true });
     window.addEventListener("resize", updateProgress, { passive: true });
     updateProgress();
   }
 
   /* ---------- 目录当前章节高亮（Scrollspy） ---------- */
+  var tocSyncFn = null;
   function setupTocSpy() {
+    if (tocSyncFn) {
+      window.removeEventListener("scroll", tocSyncFn);
+      tocSyncFn = null;
+    }
     var links = Array.prototype.slice.call(document.querySelectorAll(".toc-list a"));
     if (!links.length) return;
     var items = links
@@ -49,7 +61,7 @@
       .filter(Boolean);
     if (!items.length) return;
 
-    function sync() {
+    tocSyncFn = function () {
       var y = window.scrollY + 110;
       var active = items[0];
       for (var i = 0; i < items.length; i++) {
@@ -59,12 +71,15 @@
       items.forEach(function (it) {
         it.a.classList.toggle("is-active", it === active);
       });
-    }
-    window.addEventListener("scroll", sync, { passive: true });
-    sync();
+    };
+    window.addEventListener("scroll", tocSyncFn, { passive: true });
+    tocSyncFn();
   }
   setupTocSpy();
-  document.addEventListener("post-rendered", setupTocSpy);
+  document.addEventListener("post-rendered", function () {
+    setupTocSpy();
+    updateProgress();
+  });
 
   /* ---------- 代码块一键复制 ---------- */
   document.addEventListener("click", function (e) {
@@ -116,15 +131,22 @@
   }
 
   /* ---------- 一言短句（安静淡入，非打字机刷屏） ---------- */
-  var hitoEl = document.getElementById("hitokoto");
-  if (hitoEl) {
-    var FALLBACKS = [
-      "把今天想到的东西记下来，以后翻到会挺开心。",
-      "写代码的时候，听一首老歌也不错。",
-      "慢慢折腾，总能跑起来的。",
-      "雨停之后，天色总是很干净。",
-      "风吹过窗台，适合泡杯茶。"
-    ];
+  var FALLBACKS = [
+    "把今天想到的东西记下来，以后翻到会挺开心。",
+    "写代码的时候，听一首老歌也不错。",
+    "慢慢折腾，总能跑起来的。",
+    "雨停之后，天色总是很干净。",
+    "风吹过窗台，适合泡杯茶。"
+  ];
+  var cachedHito = "";
+
+  function loadHitokoto() {
+    var hitoEl = document.getElementById("hitokoto");
+    if (!hitoEl) return;
+    if (cachedHito) {
+      hitoEl.textContent = cachedHito;
+      return;
+    }
     var pickLocal = function () {
       return FALLBACKS[Math.floor(Math.random() * FALLBACKS.length)];
     };
@@ -136,15 +158,27 @@
         if (timer) clearTimeout(timer);
         var txt = (j && j.hitokoto) || pickLocal();
         var from = j && j.from ? " —— " + j.from : "";
-        hitoEl.classList.add("fading");
+        cachedHito = "「" + txt + "」" + from;
+        var el = document.getElementById("hitokoto");
+        if (!el) return;
+        el.classList.add("fading");
         setTimeout(function () {
-          hitoEl.textContent = "「" + txt + "」" + from;
-          hitoEl.classList.remove("fading");
+          el.textContent = cachedHito;
+          el.classList.remove("fading");
         }, 200);
       })
       .catch(function () {
         if (timer) clearTimeout(timer);
-        hitoEl.textContent = "「" + pickLocal() + "」";
+        cachedHito = "「" + pickLocal() + "」";
+        var el = document.getElementById("hitokoto");
+        if (el) el.textContent = cachedHito;
       });
   }
+  loadHitokoto();
+
+  window.__yaolinRefreshEffects = function () {
+    setupTocSpy();
+    updateProgress();
+    loadHitokoto();
+  };
 })();
