@@ -1,7 +1,7 @@
 # yaolin 的小站 · 构建与发布入口
 #
 #   make                       编译静态渲染器（tools/render.c → tools/render）
-#   make render                渲染 posts/ → posts/p-*.html、posts.json、feed.xml、sitemap.xml（并清理过期静态页）
+#   make render                渲染 posts/ → posts/p-*.html、posts.json、sitemap.xml（并清理过期静态页）
 #   make drafts                同上，但包含 draft: true 的草稿（本地预览用）
 #   make check                 检查产物是否已是最新（CI / 推送前校验，过期退出码为 1）
 #   make new TITLE="标题"      快速新建带 front matter 的文章（可选 TAGS="标签1,标签2"）
@@ -40,7 +40,7 @@ dev: drafts
 	@python3 -m http.server $(PORT)
 
 clean:
-	rm -f $(RENDER) tools/*.o posts/p-*.html posts.json feed.xml sitemap.xml
+	rm -f $(RENDER) tools/*.o posts/p-*.html posts.json sitemap.xml
 	rm -rf _site
 
 .PHONY: all render drafts check prune new dev clean

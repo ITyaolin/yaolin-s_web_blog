@@ -21,6 +21,5 @@ tools/render
 tools/*.o
 posts/p-*.html
 posts.json
-feed.xml
 sitemap.xml
 _site/

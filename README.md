@@ -1,6 +1,6 @@
 # yaolin 的小站
 
-纯静态个人博客：没有数据库、不依赖前端框架，文章就是 `posts/` 里的 `.md` 文件，由手写的零依赖 C 渲染器（`tools/render.c`）编译出静态文章页、文章清单、RSS 和 Sitemap，推送到 GitHub 后自动构建部署。
+纯静态个人博客：没有数据库、不依赖前端框架，文章就是 `posts/` 里的 `.md` 文件，由手写的零依赖 C 渲染器（`tools/render.c`）编译出静态文章页、文章清单和 Sitemap，推送到 GitHub 后自动构建部署。
 
 线上地址：<https://yaolin.fun/>
 
@@ -48,7 +48,7 @@ draft: true              # 可选：草稿标记，make render / 线上构建会
 | 命令 | 说明 |
 | --- | --- |
 | `make` | 编译静态渲染器 `tools/render` |
-| `make render` | 渲染 `posts/p-*.html`、`posts.json`、`feed.xml`、`sitemap.xml` 并清理过期页面 |
+| `make render` | 渲染 `posts/p-*.html`、`posts.json`、`sitemap.xml` 并清理过期页面 |
 | `make drafts` | 同上，额外包含 `draft: true` 草稿 |
 | `make check` | 校验产物是否为最新（未同步返回退出码 1） |
 | `make new TITLE="..." TAGS="a,b"` | 在 `posts/` 下快速生成新文章模板 |
@@ -75,7 +75,7 @@ draft: true              # 可选：草稿标记，make render / 线上构建会
 ├── CNAME                          # 自定义域名（yaolin.fun）
 ├── Makefile                       # 构建与发布命令入口
 ├── tools/
-│   ├── render.c                   # 零依赖 C11 静态渲染器（生成静态页 / JSON / RSS / Sitemap）
+│   ├── render.c                   # 零依赖 C11 静态渲染器（生成静态页 / JSON / Sitemap）
 │   └── new-post.sh                # 新建文章脚本
 ├── css/style.css                  # 日系手账风双主题样式（浅色和纸 / 深色夜读）
 ├── js/

@@ -33,7 +33,7 @@ jobs:
         run: |
           rm -rf _site
           mkdir -p _site
-          cp CNAME index.html home.html friends.html about.html post.html posts.json feed.xml sitemap.xml _site/
+          cp CNAME index.html home.html friends.html about.html post.html posts.json sitemap.xml _site/
           cp -r css js img l2d music posts _site/
 
       - name: Setup Pages

@@ -1461,7 +1461,6 @@ static void render_page(const Post *p, const Chrome *c, const char *cover, const
   buf_puts(out, "  <meta property=\"og:description\" content=\"");
   buf_escape_html(out, p->summary);
   buf_puts(out, "\">\n");
-  buf_puts(out, "  <link rel=\"alternate\" type=\"application/rss+xml\" title=\"yaolin 博客\" href=\"feed.xml\">\n");
   buf_puts(out, "  <link rel=\"stylesheet\" href=\"css/style.css\">\n");
   buf_puts(out, "  ");
   buf_puts(out, GENERATED_MARK);
@@ -1559,7 +1558,7 @@ static void render_page(const Post *p, const Chrome *c, const char *cover, const
   hl_free(&heads);
 }
 
-/* ========================= posts.json / feed.xml / sitemap.xml ========================= */
+/* ========================= posts.json / sitemap.xml ========================= */
 
 static const char *resolve_cover(const Post *p, const StrList *covers) {
   if (p->cover && p->cover[0]) return p->cover;
@@ -1641,29 +1640,6 @@ static void build_manifest(const Post *posts, size_t n, const StrList *covers, B
   buf_puts(out, "]\n");
 }
 
-static void build_rss(const Post *posts, size_t n, const char *origin, Buf *out) {
-  buf_puts(out, "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n");
-  buf_puts(out, "<rss version=\"2.0\">\n<channel>\n");
-  buf_puts(out, "  <title>yaolin 的笔记本</title>\n");
-  buf_puts(out, "  <link>"); xml_escape(out, origin); buf_puts(out, "/</link>\n");
-  buf_puts(out, "  <description>代码、折腾记录与日常碎片。</description>\n");
-  buf_puts(out, "  <language>zh-cn</language>\n");
-  size_t limit = n < 20 ? n : 20;
-  for (size_t i = 0; i < limit; i++) {
-    const Post *p = &posts[i];
-    char *url = post_url(p->id);
-    buf_puts(out, "  <item>\n");
-    buf_puts(out, "    <title>"); xml_escape(out, p->title); buf_puts(out, "</title>\n");
-    buf_puts(out, "    <link>"); xml_escape(out, origin); buf_putc(out, '/'); xml_escape(out, url); buf_puts(out, "</link>\n");
-    buf_puts(out, "    <guid>"); xml_escape(out, origin); buf_putc(out, '/'); xml_escape(out, url); buf_puts(out, "</guid>\n");
-    buf_puts(out, "    <pubDate>"); xml_escape(out, p->date); buf_puts(out, "</pubDate>\n");
-    buf_puts(out, "    <description>"); xml_escape(out, p->summary); buf_puts(out, "</description>\n");
-    buf_puts(out, "  </item>\n");
-    free(url);
-  }
-  buf_puts(out, "</channel>\n</rss>\n");
-}
-
 static void build_sitemap(const Post *posts, size_t n, const char *origin, Buf *out) {
   static const char *PAGES[] = {"", "home.html", "friends.html", "about.html"};
   buf_puts(out, "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n");
@@ -1729,7 +1705,7 @@ static void usage(FILE *f) {
   fprintf(f,
           "用法: %s [选项]\n"
           "  --root DIR   站点根目录（默认 .）\n"
-          "  --check      只检查静态页/清单/RSS 是否已是最新，过期则退出码 1\n"
+          "  --check      只检查静态页/清单/Sitemap 是否已是最新，过期则退出码 1\n"
           "  --prune      删除源文章已不存在的旧静态页\n"
           "  --drafts     包含 draft: true 的草稿文章（本地预览用）\n"
           "  -q, --quiet  少说话\n"
@@ -1855,14 +1831,6 @@ int main(int argc, char **argv) {
   buf_printf(&mpath, "%s/posts.json", root);
   emit_artifact(mpath.s, &manifest, check, &changed, &same, &failures);
 
-  /* feed.xml (RSS 2.0) */
-  Buf rss, rpath;
-  buf_init(&rss);
-  buf_init(&rpath);
-  build_rss(posts, n, origin, &rss);
-  buf_printf(&rpath, "%s/feed.xml", root);
-  emit_artifact(rpath.s, &rss, check, &changed, &same, &failures);
-
   /* sitemap.xml */
   Buf smap, spath;
   buf_init(&smap);
@@ -1961,8 +1929,6 @@ int main(int argc, char **argv) {
   free(origin);
   buf_free(&manifest);
   buf_free(&mpath);
-  buf_free(&rss);
-  buf_free(&rpath);
   buf_free(&smap);
   buf_free(&spath);
   return rc;
